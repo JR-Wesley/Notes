@@ -1,0 +1,1271 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>rdma-core 与 perftest 源码学习路线</title><style>
+:root{color-scheme:light;--bg:#f7f9fc;--paper:#fff;--text:#192637;--sub:#536477;--border:#d8e0e9;--soft:#edf2f7;--blue:#2563eb;--teal:#0d9488;--orange:#b76a0b;--purple:#9333ea;--gray:#64748b;--code:#f0f4f8}html[data-theme=dark]{color-scheme:dark;--bg:#101721;--paper:#18212e;--text:#e3eaf3;--sub:#a4b4c7;--border:#344256;--soft:#202d3d;--blue:#78a8ff;--teal:#4dd5c4;--orange:#fbb65b;--purple:#c9a0ff;--gray:#9eb0c7;--code:#111a27}*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:25px}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.8 system-ui,-apple-system,"Microsoft YaHei","PingFang SC",sans-serif}aside{position:fixed;left:0;top:0;bottom:0;width:278px;padding:24px 18px;overflow:auto;border-right:1px solid var(--border);background:var(--paper)}aside b{font-size:17px}aside a{display:block;text-decoration:none;font-size:13px;color:var(--sub);line-height:1.5;padding:6px 8px;border-radius:5px}aside a:hover{background:var(--soft);color:var(--blue)}aside a.h3{padding-left:22px;font-size:12px}main{max-width:1120px;margin-left:278px;padding:38px clamp(22px,4vw,64px) 80px}h1{font-size:clamp(28px,4vw,40px);line-height:1.2;letter-spacing:-.035em;margin:0 0 24px}h2{font-size:25px;margin:50px 0 20px;padding-top:18px;border-top:1px solid var(--border);line-height:1.4}h3{font-size:20px;margin-top:32px;line-height:1.4}h4{font-size:18px;margin:0 0 12px}h5{font-size:15px;margin:10px 0}p{margin:12px 0}a{color:var(--blue)}.eyebrow{color:var(--teal);font-size:12px;letter-spacing:.12em;font-weight:700;margin-bottom:15px}.toolbar{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}button,select{font:inherit;font-size:13px;padding:7px 11px;border:1px solid var(--border);background:var(--paper);color:var(--text);border-radius:6px;cursor:pointer}button:hover{border-color:var(--teal)}.tablewrap{overflow-x:auto;margin:20px 0}table{width:100%;border-collapse:collapse;background:var(--paper);font-size:14px;text-align:left}th,td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}th{background:var(--soft);font-weight:650}td:first-child{font-weight:500}code{font-family:ui-monospace,Consolas,monospace;font-size:.86em;background:var(--code);padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}pre{background:var(--code);border:1px solid var(--border);border-radius:8px;padding:17px;overflow:auto;line-height:1.6}pre code{background:none;padding:0;overflow-wrap:normal;font-size:13px}.panel{margin:24px 0;padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--paper);break-inside:avoid}figcaption,.note,small{color:var(--sub);font-size:13px}svg{width:100%;height:auto;display:block;max-width:760px;margin:auto;color:var(--text)}svg text{fill:var(--text);font:14px system-ui,sans-serif}svg .small{font-size:12px;fill:var(--sub)}svg .strong{font-size:14px;font-weight:600}.node{stroke:currentColor;fill:currentColor;fill-opacity:.07;stroke-width:1.2}.zone{stroke:currentColor;fill:currentColor;fill-opacity:.035;stroke-dasharray:5 4}.edge{fill:none;stroke:currentColor;stroke-width:1.7}.blue{color:var(--blue)}.teal{color:var(--teal)}.orange{color:var(--orange)}.purple{color:var(--purple)}.gray,.muted{color:var(--gray)}.flow{display:flex;flex-direction:column;align-items:center;gap:4px}.flowbox{border:1px solid var(--border);background:var(--soft);border-radius:7px;padding:10px;text-align:center;width:min(100%,560px)}.flowbox small,.road small,.task small{display:block}.down{color:var(--sub);line-height:1.2}.road{list-style:none;counter-reset:step;padding:0;margin:0}.road li{position:relative;padding:7px 0 20px 48px;border-left:2px solid var(--border);margin-left:16px;counter-increment:step}.road li:before{content:counter(step,decimal-leading-zero);position:absolute;left:-17px;top:4px;border:1px solid var(--teal);border-radius:50%;width:32px;height:32px;text-align:center;background:var(--paper);color:var(--teal);font-size:13px;line-height:32px}.road li:last-child{border-color:transparent}.time{float:right;color:var(--sub);font-size:13px}.grid2,.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.metrics{margin:16px 0;padding:12px 0;border-block:1px solid var(--border)}.metrics strong{display:block;font-size:clamp(15px,2.4vw,24px);line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:var(--teal)}.control{display:grid;grid-template-columns:minmax(120px,1fr) minmax(100px,1.6fr) auto;align-items:center;gap:12px;margin:12px 0;font-size:14px}.control input{width:100%;accent-color:var(--teal)}output{font-variant-numeric:tabular-nums;min-width:24px;text-align:right}.formula{text-align:center;font:22px/1.5 Georgia,serif;padding:20px;overflow:auto}.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center}.frac span:first-child{border-bottom:1px solid;padding:0 8px}.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:13px}.legend span:before{content:'■';margin-right:5px}.task{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}.task input{accent-color:var(--teal);width:17px;height:17px}.progress{height:7px;background:var(--soft);border-radius:10px;overflow:hidden}.progress div{height:100%;background:var(--teal);width:0;transition:width .15s}.task+button{margin-top:14px}#copyStatus{margin-left:10px;font-size:13px}footer{margin-top:45px;border-top:1px solid var(--border);padding-top:16px;color:var(--sub);font-size:13px}@media(max-width:850px){aside{position:static;width:auto;border-right:0;border-bottom:1px solid var(--border)}aside nav{max-height:220px;overflow:auto}main{margin:0;padding:25px 18px 55px}}@media(max-width:480px){.grid2{grid-template-columns:1fr}.panel{padding:12px}.control{grid-template-columns:1fr auto}.control input{grid-column:1}.time{float:none;display:block}.metrics strong{font-size:16px}}@media print{html{color-scheme:light!important}body{background:white;color:black;font-size:11pt}aside,.toolbar,button{display:none!important}main{margin:0;max-width:none;padding:0}.panel,table,pre{background:white!important;break-inside:avoid}h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}svg{max-width:100%}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+pre { line-height: 125%; }
+td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 5px; padding-right: 5px; }
+pre .hll { background-color: #ffffcc }
+pre { background: #f8f8f8; }
+pre .c { color: #3D7B7B; font-style: italic } /* Comment */
+pre .err { border: 1px solid #F00 } /* Error */
+pre .k { color: #008000; font-weight: bold } /* Keyword */
+pre .o { color: #666 } /* Operator */
+pre .ch { color: #3D7B7B; font-style: italic } /* Comment.Hashbang */
+pre .cm { color: #3D7B7B; font-style: italic } /* Comment.Multiline */
+pre .cp { color: #9C6500 } /* Comment.Preproc */
+pre .cpf { color: #3D7B7B; font-style: italic } /* Comment.PreprocFile */
+pre .c1 { color: #3D7B7B; font-style: italic } /* Comment.Single */
+pre .cs { color: #3D7B7B; font-style: italic } /* Comment.Special */
+pre .gd { color: #A00000 } /* Generic.Deleted */
+pre .ge { font-style: italic } /* Generic.Emph */
+pre .ges { font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+pre .gr { color: #E40000 } /* Generic.Error */
+pre .gh { color: #000080; font-weight: bold } /* Generic.Heading */
+pre .gi { color: #008400 } /* Generic.Inserted */
+pre .go { color: #717171 } /* Generic.Output */
+pre .gp { color: #000080; font-weight: bold } /* Generic.Prompt */
+pre .gs { font-weight: bold } /* Generic.Strong */
+pre .gu { color: #800080; font-weight: bold } /* Generic.Subheading */
+pre .gt { color: #04D } /* Generic.Traceback */
+pre .kc { color: #008000; font-weight: bold } /* Keyword.Constant */
+pre .kd { color: #008000; font-weight: bold } /* Keyword.Declaration */
+pre .kn { color: #008000; font-weight: bold } /* Keyword.Namespace */
+pre .kp { color: #008000 } /* Keyword.Pseudo */
+pre .kr { color: #008000; font-weight: bold } /* Keyword.Reserved */
+pre .kt { color: #B00040 } /* Keyword.Type */
+pre .m { color: #666 } /* Literal.Number */
+pre .s { color: #BA2121 } /* Literal.String */
+pre .na { color: #687822 } /* Name.Attribute */
+pre .nb { color: #008000 } /* Name.Builtin */
+pre .nc { color: #00F; font-weight: bold } /* Name.Class */
+pre .no { color: #800 } /* Name.Constant */
+pre .nd { color: #A2F } /* Name.Decorator */
+pre .ni { color: #717171; font-weight: bold } /* Name.Entity */
+pre .ne { color: #CB3F38; font-weight: bold } /* Name.Exception */
+pre .nf { color: #00F } /* Name.Function */
+pre .nl { color: #767600 } /* Name.Label */
+pre .nn { color: #00F; font-weight: bold } /* Name.Namespace */
+pre .nt { color: #008000; font-weight: bold } /* Name.Tag */
+pre .nv { color: #19177C } /* Name.Variable */
+pre .ow { color: #A2F; font-weight: bold } /* Operator.Word */
+pre .w { color: #BBB } /* Text.Whitespace */
+pre .mb { color: #666 } /* Literal.Number.Bin */
+pre .mf { color: #666 } /* Literal.Number.Float */
+pre .mh { color: #666 } /* Literal.Number.Hex */
+pre .mi { color: #666 } /* Literal.Number.Integer */
+pre .mo { color: #666 } /* Literal.Number.Oct */
+pre .sa { color: #BA2121 } /* Literal.String.Affix */
+pre .sb { color: #BA2121 } /* Literal.String.Backtick */
+pre .sc { color: #BA2121 } /* Literal.String.Char */
+pre .dl { color: #BA2121 } /* Literal.String.Delimiter */
+pre .sd { color: #BA2121; font-style: italic } /* Literal.String.Doc */
+pre .s2 { color: #BA2121 } /* Literal.String.Double */
+pre .se { color: #AA5D1F; font-weight: bold } /* Literal.String.Escape */
+pre .sh { color: #BA2121 } /* Literal.String.Heredoc */
+pre .si { color: #A45A77; font-weight: bold } /* Literal.String.Interpol */
+pre .sx { color: #008000 } /* Literal.String.Other */
+pre .sr { color: #A45A77 } /* Literal.String.Regex */
+pre .s1 { color: #BA2121 } /* Literal.String.Single */
+pre .ss { color: #19177C } /* Literal.String.Symbol */
+pre .bp { color: #008000 } /* Name.Builtin.Pseudo */
+pre .fm { color: #00F } /* Name.Function.Magic */
+pre .vc { color: #19177C } /* Name.Variable.Class */
+pre .vg { color: #19177C } /* Name.Variable.Global */
+pre .vi { color: #19177C } /* Name.Variable.Instance */
+pre .vm { color: #19177C } /* Name.Variable.Magic */
+pre .il { color: #666 } /* Literal.Number.Integer.Long */
+html[data-theme=dark] pre .k,html[data-theme=dark] pre .kt{color:#93c5fd}html[data-theme=dark] pre .s,html[data-theme=dark] pre .s2{color:#f9a8d4}html[data-theme=dark] pre .mi,html[data-theme=dark] pre .mf{color:#fbbf24}html[data-theme=dark] pre .nf,html[data-theme=dark] pre .nb{color:#c4b5fd}html[data-theme=dark] pre .o,html[data-theme=dark] pre .p{color:var(--text)}</style></head><body><aside><b>RDMA 源码学习指南</b><div class="toolbar"><button id="theme">深浅主题</button><button id="print">打印 / PDF</button></div><nav><a class="h2" href="#sec-1">一、首先理解两个仓库在 RDMA 软件栈中的定位</a><a class="h2" href="#sec-2">二、源码学习的整体路线</a><a class="h2" href="#sec-3">三、第一轮：运行工具，认识 RDMA 硬件</a><a class="h3" href="#sec-4">3.1 从最简单的 rdma-core 源码开始</a><a class="h3" href="#sec-5">3.2 使用 perftest，建立性能直觉</a><a class="h2" href="#sec-6">四、第二轮：精读 rdma-core，掌握 Verbs 编程模型</a><a class="h3" href="#sec-7">4.1 精读 rc_pingpong.c</a><a class="h3" href="#sec-8">4.2 重点理解 QP 状态机</a><a class="h3" href="#sec-9">4.3 在 rc_pingpong 基础上实现四种通信原语</a><a class="h3" href="#sec-10">4.4 将 Man Pages 作为 API 教材</a><a class="h3" href="#sec-11">4.5 阅读 librdmacm，理解连接管理</a><a class="h2" href="#sec-12">五、第三轮：精读 perftest，学习高性能通信程序设计</a><a class="h3" href="#sec-13">5.1 perftest 核心源码地图</a><a class="h3" href="#sec-14">5.2 第一遍：理解 ib_write_bw 的整体流程</a><a class="h3" href="#sec-15">5.3 第二遍：精读 run_iter_bw</a><a class="h3" href="#sec-16">5.4 第三遍：按照性能优化机制阅读源码</a><a class="h3" href="#sec-17">5.5 第四遍：理解 Benchmark 是怎么测量性能的</a><a class="h2" href="#sec-18">六、第四轮：深入 rdma-core 内部实现</a><a class="h3" href="#sec-19">6.1 rdma-core 内部源码阅读地图</a><a class="h3" href="#sec-20">6.2 最重要的两条数据路径：Post Send 与 Poll CQ</a><a class="h2" href="#sec-21">七、第五轮：GPU Direct RDMA 专题</a><a class="h2" href="#sec-22">八、配套的性能实验矩阵</a><a class="h2" href="#sec-23">九、建议自己实现 Mini-RDMA 和 Mini-perftest</a><a class="h2" href="#sec-24">十、最终源码阅读清单</a></nav></aside><main><div class="eyebrow">NETWORK SYSTEMS · SOURCE STUDY · OFFLINE</div><h1>rdma-core 与 perftest 源码学习路线</h1>
+<p>以实验驱动、以 API 为主线、逐步深入软硬件实现。先建立使用者视角，再建立通信库开发者视角，最后建立网卡与驱动实现者视角。第二阶段（硬件环境与性能测试）和第三阶段（RDMA 编程模型）完全可以围绕 linux-rdma/rdma-core 和 linux-rdma/perftest 展开，但两个仓库定位不同，不宜从头到尾顺序阅读。</p>
+<h2 id="sec-1">一、首先理解两个仓库在 RDMA 软件栈中的定位</h2>
+<figure class="panel"><h4>RDMA 软件栈与数据路径</h4><svg role="img" viewbox="0 0 620 490" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow620490" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke"></path></marker></defs><rect class="node gray" height="50" rx="6" width="280" x="170" y="12"></rect><text class="strong" text-anchor="middle" x="310.0" y="30.0">perftest</text><text class="small" text-anchor="middle" x="310.0" y="48.0">RDMA 性能测试程序</text><path class="edge muted" d="M310 62 L310 90"></path><path class="edge muted" d="M306 84 L310 90 L314 84"></path><rect class="zone teal" height="210" rx="10" width="590" x="15" y="90"></rect><text class="small" text-anchor="middle" x="310" y="110">rdma-core · 用户态软件栈</text><rect class="node teal" height="55" rx="6" width="260" x="35" y="125"></rect><text class="strong" text-anchor="middle" x="165.0" y="145.5">libibverbs</text><text class="small" text-anchor="middle" x="165.0" y="163.5">通用 Verbs API</text><rect class="node teal" height="55" rx="6" width="260" x="325" y="125"></rect><text class="strong" text-anchor="middle" x="455.0" y="145.5">librdmacm</text><text class="small" text-anchor="middle" x="455.0" y="163.5">地址解析 / 连接管理</text><path class="edge muted" d="M165 180 L165 205"></path><path class="edge muted" d="M161 199 L165 205 L169 199"></path><path class="edge muted" d="M455 180 L455 205"></path><path class="edge muted" d="M451 199 L455 205 L459 199"></path><rect class="node teal" height="55" rx="6" width="260" x="35" y="205"></rect><text class="strong" text-anchor="middle" x="165.0" y="225.5">providers/mlx5</text><text class="small" text-anchor="middle" x="165.0" y="243.5">设备相关用户态实现</text><rect class="node teal" height="55" rx="6" width="260" x="325" y="205"></rect><text class="strong" text-anchor="middle" x="455.0" y="236.5">其他设备 Provider</text><path class="edge muted" d="M165 300 L165 335"></path><path class="edge muted" d="M161 329 L165 335 L169 329"></path><rect class="node gray" height="55" rx="6" width="370" x="15" y="335"></rect><text class="strong" text-anchor="middle" x="200.0" y="355.5">Linux Kernel RDMA Subsystem</text><text class="small" text-anchor="middle" x="200.0" y="373.5">ib_uverbs / ib_core / mlx5_ib</text><path class="edge muted" d="M165 390 L165 425"></path><path class="edge muted" d="M161 419 L165 425 L169 419"></path><rect class="node orange" height="55" rx="6" width="590" x="15" y="425"></rect><text class="strong" text-anchor="middle" x="310.0" y="445.5">RDMA NIC</text><text class="small" text-anchor="middle" x="310.0" y="463.5">SQ / RQ / CQ / DMA</text><path class="edge orange" d="M455 300 V425"></path><text class="small" text-anchor="middle" x="520" y="365">Fast Path</text><text class="small" text-anchor="middle" x="220" y="320">控制路径</text></svg><figcaption>资源创建等控制操作通常需要内核参与；建立资源后的常规数据传输可以通过用户态队列和 Doorbell 实现 kernel bypass。</figcaption></figure>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>对比维度</th>
+<th>rdma-core</th>
+<th>perftest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>项目定位</td>
+<td>Linux RDMA 用户态核心软件栈</td>
+<td>RDMA 微基准性能测试工具</td>
+</tr>
+<tr>
+<td>提供的能力</td>
+<td>Verbs API、连接管理、设备 Provider</td>
+<td>带宽、延迟、消息速率测试</td>
+</tr>
+<tr>
+<td>学习价值</td>
+<td>理解 RDMA 编程接口及底层实现</td>
+<td>理解如何使用 RDMA 并实现高性能传输</td>
+</tr>
+<tr>
+<td>初期阅读重点</td>
+<td>examples、man pages、verbs.h</td>
+<td>测试入口、资源管理、发送与完成循环</td>
+</tr>
+<tr>
+<td>后期阅读重点</td>
+<td>libibverbs、providers/mlx5</td>
+<td>批量提交、CQ moderation、多 QP、GPU Memory</td>
+</tr>
+<tr>
+<td>对应的工程能力</td>
+<td>理解通信机制</td>
+<td>设计、评估和优化通信程序</td>
+</tr>
+</tbody>
+</table></div>
+<p>两个项目应该交叉学习，而不是先读完 rdma-core，再开始阅读 perftest。rdma-core 涉及大量 ABI、设备兼容、内核交互和厂商硬件实现，现阶段没有必要全部掌握。</p>
+<h2 id="sec-2">二、源码学习的整体路线</h2>
+<p>建议将两个仓库的学习划分成五轮，每一轮只深入一个抽象层次，并且都有对应的代码阅读、动手实验和工程产出。</p>
+<figure class="panel"><h4>五轮学习路线</h4><ol class="road"><li><b>工具使用与硬件认知</b><span class="time">1–2 天</span><small>ibv_devinfo / ib_write_bw / ib_read_lat</small><div>产出：建立 RDMA 性能基线</div></li><li><b>Verbs 编程模型</b><span class="time">3–5 天</span><small>rdma-core / examples</small><div>产出：独立实现 Mini-RDMA</div></li><li><b>高性能通信程序设计</b><span class="time">4–6 天</span><small>perftest / src</small><div>产出：独立实现 Mini-perftest</div></li><li><b>用户态 RDMA 底层实现</b><span class="time">5–7 天</span><small>libibverbs / providers/mlx5</small><div>产出：理解 WQE、CQE、Doorbell</div></li><li><b>GPU Direct RDMA</b><span class="time">3–5 天</span><small>perftest / CUDA memory</small><div>产出：建立 GPU-NIC 通信模型</div></li></ol><figcaption></figcaption></figure>
+<p>时间按照每天约 1–2 小时有效学习时间估计，不是必须遵守的进度。前三轮对应第二、第三阶段，后两轮属于进一步深入 RDMA 软件与硬件交互的阶段。</p>
+<h2 id="sec-3">三、第一轮：运行工具，认识 RDMA 硬件</h2>
+<p>源码仓库：<a href="https://github.com/linux-rdma/rdma-core">linux-rdma/rdma-core</a>、<a href="https://github.com/linux-rdma/perftest">linux-rdma/perftest</a>。首先将两个仓库下载到同一个工作目录中，使用 VS Code Remote SSH 阅读、编译和实验。</p>
+<pre><code class="language-bash">mkdir<span class="w"> </span>-p<span class="w"> </span>~/rdma-study
+<span class="nb">cd</span><span class="w"> </span>~/rdma-study
+git<span class="w"> </span>clone<span class="w"> </span>https://github.com/linux-rdma/rdma-core.git
+git<span class="w"> </span>clone<span class="w"> </span>https://github.com/linux-rdma/perftest.git
+</code></pre>
+<p>这一轮暂时不用学习如何编译整个 rdma-core。如果服务器已经安装了 RDMA 用户态库和开发头文件，可以直接使用系统提供的工具，并链接现有 libibverbs 编译自己的程序。后面需要修改 Provider 源码时，再单独构建 rdma-core。</p>
+<h3 id="sec-4">3.1 从最简单的 rdma-core 源码开始</h3>
+<p><code>rdma-core/libibverbs/examples/</code> 是整个项目最适合入门的目录。其中提供了设备枚举、属性查询、RC、UC、UD、SRQ 等示例。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>文件</th>
+<th>对应工具</th>
+<th>阅读重点</th>
+<th>优先级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>device_list.c</code></td>
+<td>ibv_devices</td>
+<td>如何枚举 RDMA 设备</td>
+<td>必读</td>
+</tr>
+<tr>
+<td><code>devinfo.c</code></td>
+<td>ibv_devinfo</td>
+<td>如何查询设备、端口能力</td>
+<td>必读</td>
+</tr>
+<tr>
+<td><code>rc_pingpong.c</code></td>
+<td>ibv_rc_pingpong</td>
+<td>完整 Verbs 编程过程</td>
+<td>必须精读</td>
+</tr>
+<tr>
+<td><code>pingpong.c</code></td>
+<td>公共辅助代码</td>
+<td>GID、MTU 等转换</td>
+<td>按需</td>
+</tr>
+<tr>
+<td><code>ud_pingpong.c</code></td>
+<td>ibv_ud_pingpong</td>
+<td>UD 与 RC 的区别</td>
+<td>第二遍</td>
+</tr>
+<tr>
+<td><code>uc_pingpong.c</code></td>
+<td>ibv_uc_pingpong</td>
+<td>不可靠连接传输</td>
+<td>暂缓</td>
+</tr>
+<tr>
+<td><code>srq_pingpong.c</code></td>
+<td>ibv_srq_pingpong</td>
+<td>Shared Receive Queue</td>
+<td>暂缓</td>
+</tr>
+<tr>
+<td><code>xsrq_pingpong.c</code></td>
+<td>ibv_xsrq_pingpong</td>
+<td>XRC 与共享接收队列</td>
+<td>暂缓</td>
+</tr>
+<tr>
+<td><code>asyncwatch.c</code></td>
+<td>ibv_asyncwatch</td>
+<td>异步设备事件</td>
+<td>排障时阅读</td>
+</tr>
+</tbody>
+</table></div>
+<p>第一份应该读的代码是 <a href="https://github.com/linux-rdma/rdma-core/blob/master/libibverbs/examples/device_list.c">device_list.c</a>。通过它掌握最简单的 API：</p>
+<pre><code class="language-cpp"><span class="n">ibv_get_device_list</span><span class="p">()</span>
+<span class="n">ibv_get_device_name</span><span class="p">()</span>
+<span class="n">ibv_get_device_guid</span><span class="p">()</span>
+<span class="n">ibv_free_device_list</span><span class="p">()</span>
+</code></pre>
+<p>然后阅读 <a href="https://github.com/linux-rdma/rdma-core/blob/master/libibverbs/examples/devinfo.c">devinfo.c</a>，重点关注：</p>
+<pre><code class="language-cpp"><span class="n">ibv_open_device</span><span class="p">()</span>
+<span class="n">ibv_query_device</span><span class="p">()</span>
+<span class="n">ibv_query_port</span><span class="p">()</span>
+<span class="n">ibv_query_gid</span><span class="p">()</span>
+<span class="n">ibv_close_device</span><span class="p">()</span>
+</code></pre>
+<p>不需要逐行理解 devinfo 的所有打印逻辑、设备扩展能力和兼容性处理，只需要理解如何通过 Verbs API 获取硬件信息，并将代码中的属性与实际设备输出对应起来。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>硬件属性</th>
+<th>对应的 Verbs 数据</th>
+<th>应该理解的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>phys_port_cnt</code></td>
+<td>Device attributes</td>
+<td>一个设备有几个物理端口？</td>
+</tr>
+<tr>
+<td><code>max_qp</code></td>
+<td>Device attributes</td>
+<td>网卡最多支持多少 QP？</td>
+</tr>
+<tr>
+<td><code>max_qp_wr</code></td>
+<td>Device attributes</td>
+<td>单个 QP 最多支持多少 WR？</td>
+</tr>
+<tr>
+<td><code>max_cqe</code></td>
+<td>Device attributes</td>
+<td>CQ 的最大容量是多少？</td>
+</tr>
+<tr>
+<td><code>max_sge</code></td>
+<td>Device attributes</td>
+<td>一个 WR 可以描述多少段内存？</td>
+</tr>
+<tr>
+<td><code>active_mtu</code></td>
+<td>Port attributes</td>
+<td>当前端口使用的 RDMA MTU</td>
+</tr>
+<tr>
+<td><code>active_speed</code></td>
+<td>Port attributes</td>
+<td>当前链路速率属性</td>
+</tr>
+<tr>
+<td><code>link_layer</code></td>
+<td>Port attributes</td>
+<td>Ethernet 还是 InfiniBand</td>
+</tr>
+<tr>
+<td><code>gid_tbl_len</code></td>
+<td>Port attributes</td>
+<td>GID 表容量</td>
+</tr>
+</tbody>
+</table></div>
+<p>建议自己编写一个 100–200 行左右的 <code>rdma_info.cpp</code>，作为精简版 ibv_devinfo，并额外通过 sysfs 查询 PCIe BDF、NUMA Node 和对应的网络接口。这个工具以后可以直接用于服务器的 RDMA 环境检测。</p>
+<h3 id="sec-5">3.2 使用 perftest，建立性能直觉</h3>
+<p>第一轮不阅读 perftest 内部源码，只阅读其 <a href="https://github.com/linux-rdma/perftest/blob/master/README">README</a> 和命令行帮助。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>参数</th>
+<th>含义</th>
+<th>对性能的潜在影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-d</code></td>
+<td>RDMA Device</td>
+<td>NIC 选择、PCIe/NUMA 拓扑</td>
+</tr>
+<tr>
+<td><code>-i</code></td>
+<td>IB Port</td>
+<td>物理端口选择</td>
+</tr>
+<tr>
+<td><code>-x</code></td>
+<td>GID Index</td>
+<td>RoCE 地址及路径选择</td>
+</tr>
+<tr>
+<td><code>-s</code></td>
+<td>Message Size</td>
+<td>消息处理开销与链路利用率</td>
+</tr>
+<tr>
+<td><code>-q</code></td>
+<td>QP 数量</td>
+<td>并行度、NIC 队列调度</td>
+</tr>
+<tr>
+<td><code>-t</code></td>
+<td>TX Depth</td>
+<td>最大在途请求数量</td>
+</tr>
+<tr>
+<td><code>-r</code></td>
+<td>RX Depth</td>
+<td>接收队列容量</td>
+</tr>
+<tr>
+<td><code>-m</code></td>
+<td>MTU</td>
+<td>报文分段及协议开销</td>
+</tr>
+<tr>
+<td><code>-l</code></td>
+<td>Post List</td>
+<td>批量提交、Doorbell 开销</td>
+</tr>
+<tr>
+<td><code>-Q</code></td>
+<td>CQ Moderation</td>
+<td>Completion 生成频率</td>
+</tr>
+<tr>
+<td><code>-I</code></td>
+<td>Inline Size</td>
+<td>小消息 DMA 与提交开销</td>
+</tr>
+<tr>
+<td><code>-b</code></td>
+<td>Bidirectional</td>
+<td>双向链路利用率</td>
+</tr>
+<tr>
+<td><code>-D</code></td>
+<td>Duration</td>
+<td>测试持续时间</td>
+</tr>
+<tr>
+<td><code>-a</code></td>
+<td>All Sizes</td>
+<td>扫描消息大小</td>
+</tr>
+</tbody>
+</table></div>
+<p>不同 perftest 版本及不同测试程序支持的参数可能有所差异，以本机 <code>--help</code> 为准。最重要的是建立三个基本性能模型：延迟、带宽和消息速率（Message Rate）。</p>
+<figure class="panel"><h4>RDMA 带宽与在途请求模型</h4><label class="control"><span>链路速率</span><select id="rate"><option value="100">100G</option><option value="200">200G</option><option selected="" value="400">400G</option></select><output id=""></output></label><label class="control"><span>Message Size</span><input id="sizeExp" max="23" min="1" step="1" type="range" value="14"/><output id="sizeValue"></output></label><label class="control"><span>请求完成延迟 (μs)</span><input id="lat" max="20" min="1" step="1" type="range" value="4"/><output id="latValue"></output></label><label class="control"><span>TX Depth</span><input id="depth" max="256" min="1" step="1" type="range" value="16"/><output id="depthValue"></output></label><div class="metrics"><div><small>理论吞吐上限</small><strong id="bw">—</strong></div><div><small>链路利用率</small><strong id="util">—</strong></div><div><small>理论 Message Rate</small><strong id="mops">—</strong></div><div><small>填满链路所需在途 WR</small><strong id="needed">—</strong></div></div><div id="bwchart"></div><p class="note" id="bwdesc"></p><figcaption>理论模型，不模拟协议开销和实际网卡瓶颈。</figcaption></figure>
+<p>这个简化模型来自带宽时延积（Bandwidth-Delay Product）的思想：</p>
+<div class="formula">BW ≲ min(BW<sub>link</sub>, <span class="frac"><span>N<sub>outstanding</sub> × S</span><span>L</span></span>)</div>
+<p>其中 S 是单个消息的大小，L 是请求完成延迟，N_outstanding 是实际在途请求数量。这里暂时将 TX Depth 视为可达到的在途请求数量上限，忽略 PCIe、协议开销、CPU 提交速率、NIC 消息处理能力和 CQ 回收开销。你需要先从实验中观察到这些现象，然后再去源码中寻找它们产生的原因。这比直接阅读数千行 perftest 代码有效得多。</p>
+<h2 id="sec-6">四、第二轮：精读 rdma-core，掌握 Verbs 编程模型</h2>
+<p>这一轮是整个学习路线的核心。目标不是理解 <code>libibverbs</code> 内部如何实现，而是能够独立使用 Verbs API 编写通信程序。</p>
+<h3 id="sec-7">4.1 精读 rc_pingpong.c</h3>
+<p>源码：<a href="https://github.com/linux-rdma/rdma-core/blob/master/libibverbs/examples/rc_pingpong.c">libibverbs/examples/rc_pingpong.c</a>。建议至少完整阅读三遍，每一遍解决不同层次的问题。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>阅读轮次</th>
+<th>关注内容</th>
+<th>需要解决的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第一遍</td>
+<td><code>main()</code> 与程序执行流程</td>
+<td>Client 和 Server 如何建立通信？</td>
+</tr>
+<tr>
+<td>第二遍</td>
+<td>数据结构与资源初始化</td>
+<td>Context、PD、MR、CQ、QP 如何关联？</td>
+</tr>
+<tr>
+<td>第三遍</td>
+<td>WR 提交与 CQ Polling</td>
+<td>数据什么时候开始传输，什么时候传输完成？</td>
+</tr>
+</tbody>
+</table></div>
+<p>首先需要建立完整的 RDMA 资源关系模型。</p>
+<figure class="panel"><h4>RDMA 资源关系</h4><svg role="img" viewbox="0 0 620 445" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow620445" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke"></path></marker></defs><rect class="node gray" height="44" rx="6" width="180" x="220" y="8"></rect><text class="strong" text-anchor="middle" x="310.0" y="34.0">RDMA Device</text><path class="edge muted" d="M310 52 L310 72"></path><path class="edge muted" d="M306 66 L310 72 L314 66"></path><rect class="node gray" height="44" rx="6" width="180" x="220" y="72"></rect><text class="strong" text-anchor="middle" x="310.0" y="98.0">Context</text><path class="edge muted" d="M310 116 V135 H140 V150 M310 135 H500 V150"></path><rect class="node teal" height="55" rx="6" width="200" x="40" y="150"></rect><text class="strong" text-anchor="middle" x="140.0" y="170.5">PD</text><text class="small" text-anchor="middle" x="140.0" y="188.5">Protection Domain</text><rect class="node purple" height="55" rx="6" width="180" x="410" y="150"></rect><text class="strong" text-anchor="middle" x="500.0" y="170.5">CQ</text><text class="small" text-anchor="middle" x="500.0" y="188.5">Completion Queue</text><path class="edge teal" d="M140 205 V225 H100 V245 M140 225 H330 V245"></path><rect class="node teal" height="55" rx="6" width="180" x="10" y="245"></rect><text class="strong" text-anchor="middle" x="100.0" y="265.5">MR</text><text class="small" text-anchor="middle" x="100.0" y="283.5">lkey / rkey</text><rect class="node blue" height="118" rx="7" width="200" x="230" y="245"></rect><text class="small" text-anchor="middle" x="330" y="263">QP</text><rect class="node blue" height="60" rx="6" width="85" x="240" y="275"></rect><text class="strong" text-anchor="middle" x="282.5" y="298.0">SQ</text><text class="small" text-anchor="middle" x="282.5" y="316.0">Send WQE</text><rect class="node blue" height="60" rx="6" width="85" x="335" y="275"></rect><text class="strong" text-anchor="middle" x="377.5" y="298.0">RQ</text><text class="small" text-anchor="middle" x="377.5" y="316.0">Recv WQE</text><path class="edge purple" d="M430 290 H500 V205" stroke-dasharray="4 3"></path><text class="small" text-anchor="middle" x="525" y="250">CQE</text><rect class="node orange" height="43" rx="6" width="180" x="10" y="390"></rect><text class="strong" text-anchor="middle" x="100.0" y="415.5">Data Buffer</text><path class="edge orange" d="M100 300 V390 M280 335 V410 H190" stroke-dasharray="4 3"></path><text class="small" text-anchor="middle" x="365" y="425">SGE: addr + len + lkey</text></svg><figcaption>PD 管理 MR、QP 的保护关系；CQ 由 Context 创建，可被多个 QP 关联。WQE 通过 SGE 描述数据缓冲区，完成后按相应规则生成 CQE。</figcaption></figure>
+<p>阅读时重点追踪以下函数，而不是从第一行开始顺序阅读所有代码。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>函数</th>
+<th>功能</th>
+<th>学习重点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pp_init_ctx()</code></td>
+<td>初始化资源</td>
+<td>Context、PD、MR、CQ、QP 的创建顺序</td>
+</tr>
+<tr>
+<td><code>pp_connect_ctx()</code></td>
+<td>建立 QP 通信状态</td>
+<td>INIT、RTR、RTS 状态转换</td>
+</tr>
+<tr>
+<td><code>pp_client_exch_dest()</code></td>
+<td>客户端交换信息</td>
+<td>TCP Socket 控制面</td>
+</tr>
+<tr>
+<td><code>pp_server_exch_dest()</code></td>
+<td>服务端交换信息</td>
+<td>QPN、PSN、LID、GID</td>
+</tr>
+<tr>
+<td><code>pp_post_recv()</code></td>
+<td>提交 Receive WR</td>
+<td>Receive Buffer、SGE</td>
+</tr>
+<tr>
+<td><code>pp_post_send()</code></td>
+<td>提交 Send WR</td>
+<td>Opcode、Send Flags、SGE</td>
+</tr>
+<tr>
+<td><code>main()</code> 中的 polling</td>
+<td>处理 Completion</td>
+<td>WC Status、WR ID、Receive 补充</td>
+</tr>
+<tr>
+<td><code>pp_close_ctx()</code></td>
+<td>销毁资源</td>
+<td>资源生命周期与释放顺序</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sec-8">4.2 重点理解 QP 状态机</h3>
+<p>RC QP 创建后不能直接通信，应用需要配置本地属性、远端通信信息以及重传等参数。</p>
+<figure class="panel"><h4>RC QP 状态机</h4><div class="flow"><div class="flowbox"><b>RESET · ibv_create_qp()</b><small>QP 已创建，尚未配置</small></div><span class="down">↓</span><div class="flowbox"><b>INIT · ibv_modify_qp()</b><small>port_num、pkey_index、qp_access_flags</small></div><span class="down">↓</span><div class="flowbox"><b>RTR · Ready to Receive</b><small>dest_qp_num、rq_psn、path_mtu、ah_attr、max_dest_rd_atomic</small></div><span class="down">↓</span><div class="flowbox"><b>RTS · Ready to Send</b><small>sq_psn、timeout、retry_cnt、rnr_retry、max_rd_atomic</small></div></div><figcaption>简化的 RC QP 正常初始化路径，省略 ERR、SQD 等其他状态。</figcaption></figure>
+<p>这里尤其需要搞清楚：</p>
+<ul>
+<li><code>dest_qp_num</code> 如何标识远端 QP。</li>
+<li><code>PSN</code> 如何参与报文序列管理。</li>
+<li>RoCE 环境下 GID、GID Index 和 Address Handle 的关系。</li>
+<li><code>retry_cnt</code>、<code>timeout</code>、<code>rnr_retry</code> 分别处理什么问题。</li>
+<li><code>max_rd_atomic</code> 和 <code>max_dest_rd_atomic</code> 如何约束 READ、Atomic 请求的并发。</li>
+</ul>
+<p>这部分知识会直接用于后续分析 RDMA 连接失败、错误网卡选择、Retry Exceeded、RNR 等问题。</p>
+<h3 id="sec-9">4.3 在 rc_pingpong 基础上实现四种通信原语</h3>
+<p><code>rc_pingpong.c</code> 主要用于学习 SEND/RECV，不需要等到完全读懂整个 rdma-core 才开始编写自己的代码。建议按照以下顺序实现。</p>
+<figure class="panel"><h4>四种 RDMA 通信原语</h4><label class="control"><span>通信操作</span><select id="op"><option value="SEND">SEND</option><option value="WRITE">WRITE</option><option value="READ">READ</option><option selected="" value="ATOMIC">ATOMIC</option></select><output id=""></output></label><div id="opchart"></div><div class="metrics"><div><small>Opcode</small><strong id="opcode">—</strong></div><div><small>远端 Receive WR</small><strong id="recv">—</strong></div><div><small>远端 MR 权限</small><strong id="perm">—</strong></div><div><small>普通远端 Receive CQE</small><strong id="cqe">—</strong></div></div><p class="note" id="opdesc"></p><figcaption>简化的非 Inline 数据路径，省略 ACK、完成事件与初始化。Atomic 返回旧值。普通 WRITE 无远端 Receive CQE，WRITE with Immediate 则消耗远端 Receive WR。</figcaption></figure>
+<p>以 RDMA WRITE 为例，从 SEND 修改到 WRITE，核心变化其实非常有限：</p>
+<pre><code class="language-cpp"><span class="k">struct</span><span class="w"> </span><span class="nc">ibv_sge</span><span class="w"> </span><span class="n">sge</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="n">sge</span><span class="p">.</span><span class="n">addr</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="k">reinterpret_cast</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">local_buf</span><span class="p">);</span>
+<span class="n">sge</span><span class="p">.</span><span class="n">length</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">size</span><span class="p">;</span>
+<span class="n">sge</span><span class="p">.</span><span class="n">lkey</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="n">local_mr</span><span class="o">-&gt;</span><span class="n">lkey</span><span class="p">;</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">ibv_send_wr</span><span class="w"> </span><span class="n">wr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="n">wr</span><span class="p">.</span><span class="n">wr_id</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="n">wr</span><span class="p">.</span><span class="n">sg_list</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">sge</span><span class="p">;</span>
+<span class="n">wr</span><span class="p">.</span><span class="n">num_sge</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="n">wr</span><span class="p">.</span><span class="n">opcode</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="n">IBV_WR_RDMA_WRITE</span><span class="p">;</span>
+<span class="n">wr</span><span class="p">.</span><span class="n">send_flags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">IBV_SEND_SIGNALED</span><span class="p">;</span>
+
+<span class="n">wr</span><span class="p">.</span><span class="n">wr</span><span class="p">.</span><span class="n">rdma</span><span class="p">.</span><span class="n">remote_addr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">remote_addr</span><span class="p">;</span>
+<span class="n">wr</span><span class="p">.</span><span class="n">wr</span><span class="p">.</span><span class="n">rdma</span><span class="p">.</span><span class="n">rkey</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="n">remote_rkey</span><span class="p">;</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">ibv_send_wr</span><span class="o">*</span><span class="w"> </span><span class="n">bad_wr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="n">ret</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ibv_post_send</span><span class="p">(</span><span class="n">qp</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">wr</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">bad_wr</span><span class="p">);</span>
+</code></pre>
+<p>这段只是请求提交部分，完整程序还需要正确创建 QP、注册 MR、交换远端地址与 rkey、检查返回值及 Completion 状态，并建立远端数据就绪协议。通过修改同一个示例，理解 SEND、WRITE、READ、Atomic 之间究竟哪些部分相同，哪些部分不同。<strong>不要为每种通信原语重新编写一遍所有资源管理代码。</strong></p>
+<h3 id="sec-10">4.4 将 Man Pages 作为 API 教材</h3>
+<p><code>rdma-core/libibverbs/man/</code> 是非常值得阅读的目录。相较于许多第三方教程，Man Pages 更适合学习 API 的精确语义、参数要求、资源生命周期和错误处理。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>类别</th>
+<th>必须掌握的 API</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>设备</td>
+<td><code>ibv_get_device_list</code>、<code>ibv_open_device</code>、<code>ibv_query_device</code>、<code>ibv_query_port</code></td>
+</tr>
+<tr>
+<td>保护域</td>
+<td><code>ibv_alloc_pd</code>、<code>ibv_dealloc_pd</code></td>
+</tr>
+<tr>
+<td>内存注册</td>
+<td><code>ibv_reg_mr</code>、<code>ibv_dereg_mr</code></td>
+</tr>
+<tr>
+<td>完成队列</td>
+<td><code>ibv_create_cq</code>、<code>ibv_poll_cq</code>、<code>ibv_destroy_cq</code></td>
+</tr>
+<tr>
+<td>QP 管理</td>
+<td><code>ibv_create_qp</code>、<code>ibv_modify_qp</code>、<code>ibv_query_qp</code></td>
+</tr>
+<tr>
+<td>通信请求</td>
+<td><code>ibv_post_send</code>、<code>ibv_post_recv</code></td>
+</tr>
+<tr>
+<td>事件机制</td>
+<td><code>ibv_req_notify_cq</code>、<code>ibv_get_cq_event</code></td>
+</tr>
+<tr>
+<td>错误诊断</td>
+<td><code>ibv_wc_status_str</code>、<code>ibv_get_async_event</code></td>
+</tr>
+<tr>
+<td>扩展接口（后续）</td>
+<td><code>ibv_wr_start</code>、<code>ibv_wr_complete</code>、<code>ibv_reg_dmabuf_mr</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Linux 下可以直接查看：</p>
+<pre><code class="language-bash">man<span class="w"> </span>ibv_reg_mr
+man<span class="w"> </span>ibv_post_send
+man<span class="w"> </span>ibv_poll_cq
+man<span class="w"> </span>ibv_modify_qp
+</code></pre>
+<p>建议每学习一个 API 都回答四个问题：它创建或者操作了什么对象？它依赖什么资源？调用成功意味着什么？资源什么时候可以安全释放？例如，<code>ibv_post_send()</code> 返回成功表示请求被成功提交，并不表示数据传输完成；<code>ibv_poll_cq()</code> 返回正数表示取出了 Completion，但还需要进一步检查 <code>wc.status</code>。这种语义区别对于编写异步通信库尤其重要。</p>
+<h3 id="sec-11">4.5 阅读 librdmacm，理解连接管理</h3>
+<p>完成手动 QP 建立之后，再阅读 <code>rdma-core/librdmacm/</code>。首先阅读 <a href="https://github.com/linux-rdma/rdma-core/blob/master/librdmacm/examples/rping.c">rping.c</a>。它综合使用了 RDMA CM、SEND/RECV、RDMA READ、RDMA WRITE，以及事件通知机制，是非常有价值的完整工程示例。</p>
+<figure class="panel"><h4>RDMA CM 连接时序</h4><svg role="img" viewbox="0 0 620 390" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow620390" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke"></path></marker></defs><rect class="node blue" height="35" rx="6" width="210" x="25" y="5"></rect><text class="strong" text-anchor="middle" x="130.0" y="26.5">Client</text><rect class="node teal" height="35" rx="6" width="210" x="385" y="5"></rect><text class="strong" text-anchor="middle" x="490.0" y="26.5">Server</text><path class="edge muted" d="M130 40 V385 M490 40 V385" stroke-dasharray="5 4"></path><rect class="node gray" height="34" rx="6" width="210" x="25" y="58"></rect><text class="strong" text-anchor="middle" x="130.0" y="79.0">rdma_resolve_addr</text><rect class="node gray" height="34" rx="6" width="210" x="25" y="109"></rect><text class="strong" text-anchor="middle" x="130.0" y="130.0">rdma_resolve_route</text><rect class="node gray" height="34" rx="6" width="210" x="385" y="58"></rect><text class="strong" text-anchor="middle" x="490.0" y="79.0">rdma_bind_addr</text><rect class="node gray" height="34" rx="6" width="210" x="385" y="109"></rect><text class="strong" text-anchor="middle" x="490.0" y="130.0">rdma_listen</text><path class="edge blue" d="M130 176 H490"></path><path class="edge blue" d="M483 171 L490 176 L483 181"></path><text class="small" text-anchor="middle" x="310" y="166">rdma_connect()</text><rect class="node teal" height="48" rx="6" width="210" x="385" y="190"></rect><text class="strong" text-anchor="middle" x="490.0" y="207.0">CONNECT_REQUEST</text><text class="small" text-anchor="middle" x="490.0" y="225.0">rdma_accept()</text><path class="edge teal" d="M490 262 H130 M137 257 L130 262 L137 267"></path><text class="small" text-anchor="middle" x="310" y="252">Connection response</text><rect class="node teal" height="38" rx="6" width="210" x="25" y="280"></rect><text class="strong" text-anchor="middle" x="130.0" y="303.0">ESTABLISHED</text><rect class="node teal" height="38" rx="6" width="210" x="385" y="280"></rect><text class="strong" text-anchor="middle" x="490.0" y="303.0">ESTABLISHED</text><path class="edge teal" d="M130 354 H490 M137 349 L130 354 L137 359 M483 349 L490 354 L483 359"></path><text class="small" text-anchor="middle" x="310" y="344">Verbs 数据传输</text></svg><figcaption>简化连接流程，省略资源创建与事件确认等细节。</figcaption></figure>
+<p>至此，你应该能够区分三种容易混淆的机制：</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>机制</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TCP Socket</td>
+<td>可以用于交换 QPN、GID、rkey、remote address 等元数据</td>
+</tr>
+<tr>
+<td>RDMA CM</td>
+<td>地址解析、路由解析、连接建立及连接事件管理</td>
+</tr>
+<tr>
+<td>IB Verbs</td>
+<td>创建资源、提交通信请求、处理完成事件</td>
+</tr>
+</tbody>
+</table></div>
+<p>RDMA CM 并不是 RDMA 数据传输的必要接口。应用可以使用自己的 Bootstrap 和连接管理机制，再直接使用 Verbs 执行数据传输。</p>
+<h2 id="sec-12">五、第三轮：精读 perftest，学习高性能通信程序设计</h2>
+<p>如果说 rdma-core 的 examples 教会了你如何正确使用 RDMA，那么 perftest 更重要的价值是教会你如何持续、高效地使用 RDMA。建议只选择 <code>ib_write_bw</code> 作为第一条源码主线，不要同时阅读 SEND、READ、WRITE、Atomic 的所有测试程序。</p>
+<h3 id="sec-13">5.1 perftest 核心源码地图</h3>
+<p>以下是值得关注的主要模块，不是完整目录树。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>文件或模块</th>
+<th>功能</th>
+<th>阅读优先级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/write_bw.c</code></td>
+<td>WRITE 带宽测试入口</td>
+<td>P0</td>
+</tr>
+<tr>
+<td><code>src/write_lat.c</code></td>
+<td>WRITE 延迟测试入口</td>
+<td>P0</td>
+</tr>
+<tr>
+<td><code>src/perftest_resources.h</code></td>
+<td>资源与上下文数据结构</td>
+<td>P0</td>
+</tr>
+<tr>
+<td><code>src/perftest_resources.c</code></td>
+<td>MR、QP、WR、CQ、测试循环</td>
+<td>P0</td>
+</tr>
+<tr>
+<td><code>src/perftest_parameters.c</code></td>
+<td>参数解析、检查、性能报告</td>
+<td>P1</td>
+</tr>
+<tr>
+<td><code>src/perftest_parameters.h</code></td>
+<td>测试配置结构</td>
+<td>P1</td>
+</tr>
+<tr>
+<td><code>src/perftest_communication.c</code></td>
+<td>控制面连接与信息交换</td>
+<td>P1</td>
+</tr>
+<tr>
+<td><code>src/read_bw.c</code></td>
+<td>READ 带宽测试</td>
+<td>P1</td>
+</tr>
+<tr>
+<td><code>src/send_bw.c</code></td>
+<td>SEND 带宽测试</td>
+<td>P1</td>
+</tr>
+<tr>
+<td><code>src/atomic_bw.c</code></td>
+<td>Atomic 带宽测试</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>Memory backend 相关模块</td>
+<td>Host、CUDA 等内存管理</td>
+<td>P2，后续 GDR 专题</td>
+</tr>
+<tr>
+<td>Raw Ethernet 相关模块</td>
+<td>原始以太网测试</td>
+<td>暂时跳过</td>
+</tr>
+</tbody>
+</table></div>
+<p>其中，<a href="https://github.com/linux-rdma/perftest/blob/master/src/perftest_resources.c">perftest_resources.c</a> 已经有数千行代码，不适合直接通读。应该从 <code>write_bw.c</code> 出发，沿着实际调用路径定位相关函数。</p>
+<h3 id="sec-14">5.2 第一遍：理解 ib_write_bw 的整体流程</h3>
+<figure class="panel"><h4>ib_write_bw 执行流程</h4><div class="flow"><div class="flowbox"><b>write_bw.c · main()</b><small>程序入口、参数解析</small></div><span class="down">↓</span><div class="flowbox"><b>Device &amp; Resource Initialization</b><small>选择设备、注册 MR、创建 CQ/QP</small></div><span class="down">↓</span><div class="flowbox"><b>Connection &amp; Handshake</b><small>交换元数据、建立 RC QP</small></div><span class="down">↓</span><div class="flowbox"><b>ctx_set_send_wqes()</b><small>构造 WR、SGE、Opcode、rkey</small></div><span class="down">↓</span><div class="flowbox"><b>run_iter_bw()</b><small>持续提交请求、轮询 CQ、记录时间</small></div><span class="down">↓</span><div class="flowbox"><b>print_report_bw()</b><small>计算和输出带宽等性能指标</small></div><span class="down">↓</span><div class="flowbox"><b>Resource Cleanup</b><small>销毁 QP/CQ/MR 等资源</small></div></div><figcaption></figcaption></figure>
+<p>实际的 <code>write_bw.c</code> 包含多种连接类型、测试模式、Warm-up、数据校验和双向传输分支。第一遍阅读时，建议人为限定以下配置：RC、Host Memory、Single QP、Unidirectional、Polling、普通 RDMA WRITE、Fixed Message Size，只阅读这条路径。源码中使用 <code>ctx_set_send_wqes()</code> 准备请求，并调用 <code>run_iter_bw()</code> 等函数执行不同测试模式。这么做可以将原本复杂的通用 Benchmark 收敛为一个很小的程序。</p>
+<h3 id="sec-15">5.3 第二遍：精读 run_iter_bw</h3>
+<p>这个函数是学习 perftest 最有价值的切入点，因为它涉及通信流水线、在途请求管理、CPU 提交速率和 CQ 回收等核心性能问题。一个朴素的 RDMA 通信程序通常会这样设计：</p>
+<pre><code class="language-cpp"><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">iterations</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">post_write</span><span class="p">();</span>
+<span class="w">    </span><span class="n">wait_completion</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre>
+<p>这种设计在一个请求完成之前不会提交下一个请求，因此很难充分利用高速链路。高性能通信程序则需要维持多个在途请求，使 CPU、NIC、PCIe 与网络链路能够并行工作。下面是其简化模型，并不是 perftest 原始源码：</p>
+<pre><code class="language-cpp"><span class="kt">uint64_t</span><span class="w"> </span><span class="n">posted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="kt">uint64_t</span><span class="w"> </span><span class="n">completed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">completed</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">iterations</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">posted</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">iterations</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">           </span><span class="n">posted</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">completed</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">tx_depth</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+
+<span class="w">        </span><span class="n">post_write</span><span class="p">();</span>
+<span class="w">        </span><span class="o">++</span><span class="n">posted</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ibv_poll_cq</span><span class="p">(</span><span class="n">cq</span><span class="p">,</span><span class="w"> </span><span class="n">max_poll</span><span class="p">,</span><span class="w"> </span><span class="n">wc</span><span class="p">);</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">        </span><span class="n">handle_poll_error</span><span class="p">();</span>
+
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">check_completion</span><span class="p">(</span><span class="n">wc</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+<span class="w">        </span><span class="o">++</span><span class="n">completed</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre>
+<p>上述版本假设每个 WR 都产生一个 Completion。加入 CQ Moderation 之后，需要重新设计 Completion 与 WR 的计数关系。</p>
+<figure class="panel"><h4>RDMA 请求流水线</h4><label class="control"><span>调度模式</span><select id="pipeline"><option value="serial">串行提交</option><option selected="" value="pipeline">多请求流水线</option></select><output id=""></output></label><label class="control"><span>最大在途请求数量</span><input id="pipelineDepth" max="8" min="1" step="1" type="range" value="4"/><output id="pdValue"></output></label><div id="pipelinechart"></div><div class="legend"><span class="gray">提交 WR</span><span class="blue">NIC / 网络</span><span class="teal">Completion</span></div><div class="metrics"><div><small>总耗时</small><strong id="duration">—</strong></div><div><small>吞吐量</small><strong id="throughput">—</strong></div><div><small>相对串行</small><strong id="speedup">—</strong></div></div><figcaption>示意性调度模型：单个请求耗时 7 μs，最小发起间隔 2 μs，严格限制最大在途数量；不模拟真实链路带宽争用。</figcaption></figure>
+<p>这里的 pipeline 思路是通过提高并发请求数量隐藏长延迟，使数据传输单元保持忙碌。</p>
+<h3 id="sec-16">5.4 第三遍：按照性能优化机制阅读源码</h3>
+<p>不再按照文件顺序阅读，而是按照某项性能优化机制，追踪从命令行参数到数据结构、再到实际代码执行的完整过程。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>优化机制</th>
+<th>对应参数</th>
+<th>源码关注点</th>
+<th>核心价值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Outstanding Requests</td>
+<td><code>-t</code></td>
+<td>posted/completed 计数</td>
+<td>隐藏通信延迟</td>
+</tr>
+<tr>
+<td>Multi-QP</td>
+<td><code>-q</code></td>
+<td>QP 数组、循环调度</td>
+<td>提升并行度</td>
+</tr>
+<tr>
+<td>Doorbell Batching</td>
+<td><code>-l</code></td>
+<td>WR 链表、批量提交</td>
+<td>减少提交开销</td>
+</tr>
+<tr>
+<td>CQ Moderation</td>
+<td><code>-Q</code></td>
+<td><code>IBV_SEND_SIGNALED</code></td>
+<td>减少 CQE 生成与处理</td>
+</tr>
+<tr>
+<td>Inline Send</td>
+<td><code>-I</code></td>
+<td><code>IBV_SEND_INLINE</code></td>
+<td>降低小消息 DMA 开销</td>
+</tr>
+<tr>
+<td>Batch Polling</td>
+<td>代码中的 Poll 策略</td>
+<td>一次取出多个 WC</td>
+<td>提升 CPU 处理效率</td>
+</tr>
+<tr>
+<td>Buffer Cycling</td>
+<td>缓冲区地址更新</td>
+<td>SGE、Remote Address</td>
+<td>改变内存访问行为</td>
+</tr>
+<tr>
+<td>Warm-up</td>
+<td>对应预热逻辑</td>
+<td>正式计时前的传输</td>
+<td>减少初始状态影响</td>
+</tr>
+<tr>
+<td>Duration Mode</td>
+<td><code>-D</code></td>
+<td>计时与统计边界</td>
+<td>测量稳定吞吐量</td>
+</tr>
+</tbody>
+</table></div>
+<p>建议尤其精读 Post List、CQ Moderation、Inline Send 这三种优化，它们可以进一步引导你理解 NIC 的硬件队列设计。</p>
+<figure class="panel"><h4>Post List 与 CQ Moderation</h4><label class="control"><span>Post List</span><select id="batch"><option value="1">1</option><option value="2">2</option><option selected="" value="4">4</option><option value="8">8</option></select><output id=""></output></label><label class="control"><span>CQ Moderation</span><select id="moderation"><option value="1">1</option><option value="2">2</option><option selected="" value="4">4</option><option value="8">8</option></select><output id=""></output></label><div id="batchchart"></div><div class="metrics"><div><small>WR 数量</small><strong id="wrn">—</strong></div><div><small>提交批次</small><strong id="dbn">—</strong></div><div><small>成功 CQE 数</small><strong id="cqn">—</strong></div></div><figcaption>假设普通成功完成、单 SQ、批量提交对应一次 Doorbell，且每隔指定数量的 WR 设置 Signaled。实际硬件行为取决于 Provider，异常完成也可能产生额外 CQE。</figcaption></figure>
+<p>Post List 减少请求提交侧的开销，CQ Moderation 减少请求完成侧的开销。两者可以独立使用，也可以组合使用。perftest 中的 WR 构造代码就包含 <code>next</code> 链接、<code>IBV_SEND_SIGNALED</code> 和 <code>IBV_SEND_INLINE</code> 等相关处理。</p>
+<h3 id="sec-17">5.5 第四遍：理解 Benchmark 是怎么测量性能的</h3>
+<p>除了通信本身，还应该认真研究 Benchmark 的测量方法，这对于未来评估 RDMA 通信性能有很直接的价值。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>测量问题</th>
+<th>应当追踪的内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>计时精度</td>
+<td>CPU Cycle Counter 或其他计时源</td>
+</tr>
+<tr>
+<td>计时边界</td>
+<td>从提交到完成，还是稳定阶段吞吐量</td>
+</tr>
+<tr>
+<td>延迟计算</td>
+<td>Ping-pong 往返时间、单次操作时间如何定义</td>
+</tr>
+<tr>
+<td>带宽计算</td>
+<td>数据总量、迭代次数、QP 数量、持续时间</td>
+</tr>
+<tr>
+<td>双向带宽</td>
+<td>单方向统计还是双方向汇总</td>
+</tr>
+<tr>
+<td>Peak Bandwidth</td>
+<td>峰值统计窗口如何选择</td>
+</tr>
+<tr>
+<td>Average Bandwidth</td>
+<td>平均吞吐量的计算区间</td>
+</tr>
+<tr>
+<td>CPU 开销</td>
+<td>Polling、Posting 是否成为瓶颈</td>
+</tr>
+<tr>
+<td>正确性</td>
+<td>是否验证 Payload，验证机制是否影响性能</td>
+</tr>
+</tbody>
+</table></div>
+<p>常见的平均性能计算模型为：</p>
+<div class="formula">BW<sub>avg</sub> = <span class="frac"><span>N<sub>messages</sub> × S</span><span>T</span></span>   ·   MessageRate = <span class="frac"><span>N<sub>messages</sub></span><span>T</span></span></div>
+<p>但是不同测试模式对于 N_messages 和 T 的定义可能不同，因此应该阅读实际统计逻辑，而不是看到带宽数字就直接横向比较。尤其要注意，带宽测试成功并不等于数据正确。部分较新的 perftest 源码已经包含额外的数据校验模式，但其开销与支持条件需要单独考虑。</p>
+<h2 id="sec-18">六、第四轮：深入 rdma-core 内部实现</h2>
+<p>完成前面的学习之后，再正式开始阅读 libibverbs 和 mlx5 Provider。理解 GPU-initiated communication、低 SM 通信及 GPU-NIC 交互，需要掌握这部分底层网络机制。</p>
+<h3 id="sec-19">6.1 rdma-core 内部源码阅读地图</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>目录或文件</th>
+<th>功能</th>
+<th>学习重点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>libibverbs/verbs.h</code></td>
+<td>公共 API 和数据结构</td>
+<td>Verbs 对象、API 定义</td>
+</tr>
+<tr>
+<td><code>libibverbs/verbs.c</code></td>
+<td>通用 Verbs 接口实现</td>
+<td>API 转发、资源操作</td>
+</tr>
+<tr>
+<td><code>libibverbs/driver.h</code></td>
+<td>Provider 接口</td>
+<td>Operation Table、设备抽象</td>
+</tr>
+<tr>
+<td><code>libibverbs/device.c</code></td>
+<td>设备管理</td>
+<td>Device、Context 生命周期</td>
+</tr>
+<tr>
+<td><code>libibverbs/init.c</code></td>
+<td>初始化</td>
+<td>Provider 识别及加载机制</td>
+</tr>
+<tr>
+<td><code>libibverbs/cmd*.c</code></td>
+<td>内核交互</td>
+<td>uverbs 命令与 ABI</td>
+</tr>
+<tr>
+<td><code>providers/mlx5/verbs.c</code></td>
+<td>mlx5 资源管理</td>
+<td>MR、QP、CQ 等创建</td>
+</tr>
+<tr>
+<td><code>providers/mlx5/qp.c</code></td>
+<td>QP 数据路径</td>
+<td>WQE 构造、SQ、Doorbell</td>
+</tr>
+<tr>
+<td><code>providers/mlx5/cq.c</code></td>
+<td>CQ 数据路径</td>
+<td>CQE 解析、Polling</td>
+</tr>
+<tr>
+<td><code>providers/mlx5/wqe.h</code></td>
+<td>WQE 相关布局</td>
+<td>Control、Data、Remote Address Segment</td>
+</tr>
+<tr>
+<td><code>providers/mlx5/mlx5.h</code></td>
+<td>设备内部结构</td>
+<td>mlx5 Context、QP、CQ</td>
+</tr>
+</tbody>
+</table></div>
+<p>建议按照四条 API 调用链阅读，而不是完整阅读各个文件。</p>
+<figure class="panel"><h4>四条 API 调用链</h4><div class="grid2"><div><h5>A · Memory Registration</h5><div class="flow"><div class="flowbox"><b>ibv_reg_mr</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>Provider MR Registration</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>uverbs / Kernel</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>NIC Memory Translation</b><small></small></div></div></div><div><h5>B · QP Creation</h5><div class="flow"><div class="flowbox"><b>ibv_create_qp</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>mlx5 QP Creation</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>Kernel Resource Allocation</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>SQ / RQ / QP Context</b><small></small></div></div></div><div><h5>C · Fast Path Posting</h5><div class="flow"><div class="flowbox"><b>ibv_post_send</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>Provider Post Send</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>WQE Construction</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>Doorbell / NIC Execution</b><small></small></div></div></div><div><h5>D · Fast Path Polling</h5><div class="flow"><div class="flowbox"><b>ibv_poll_cq</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>Provider Poll CQ</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>CQE Parsing</b><small></small></div><span class="down">↓</span><div class="flowbox"><b>ibv_wc</b><small></small></div></div></div></div><figcaption></figcaption></figure>
+<p>以上是概念性的调用路径，不代表所有版本都具有相同的中间函数名。</p>
+<h3 id="sec-20">6.2 最重要的两条数据路径：Post Send 与 Poll CQ</h3>
+<p>你需要重点理解为什么普通 RDMA 数据传输不需要每次都进入操作系统内核。</p>
+<figure class="panel"><h4>用户态 Verbs Fast Path</h4><svg role="img" viewbox="0 0 620 450" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow620450" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke"></path></marker></defs><rect class="zone gray" height="200" rx="8" width="600" x="10" y="5"></rect><text class="small" text-anchor="middle" x="70" y="23">User Space</text><rect class="node gray" height="40" rx="6" width="210" x="205" y="25"></rect><text class="strong" text-anchor="middle" x="310.0" y="49.0">Application / CPU</text><path class="edge muted" d="M310 65 L310 85"></path><path class="edge muted" d="M306 79 L310 85 L314 79"></path><rect class="node blue" height="40" rx="6" width="210" x="205" y="85"></rect><text class="strong" text-anchor="middle" x="310.0" y="109.0">mlx5 Provider</text><rect class="node blue" height="35" rx="6" width="170" x="25" y="155"></rect><text class="strong" text-anchor="middle" x="110.0" y="176.5">SQ Buffer</text><rect class="node orange" height="35" rx="6" width="170" x="225" y="155"></rect><text class="strong" text-anchor="middle" x="310.0" y="176.5">Doorbell</text><rect class="node teal" height="35" rx="6" width="170" x="425" y="155"></rect><text class="strong" text-anchor="middle" x="510.0" y="176.5">CQ Buffer</text><path class="edge blue" d="M205 105 H110 V155 M310 125 V155 M510 155 V105 H415"></path><rect class="zone blue" height="185" rx="8" width="600" x="10" y="255"></rect><text class="small" text-anchor="middle" x="70" y="275">RDMA NIC</text><rect class="node blue" height="40" rx="6" width="170" x="25" y="285"></rect><text class="strong" text-anchor="middle" x="110.0" y="309.0">WQE Fetch</text><rect class="node blue" height="40" rx="6" width="170" x="225" y="285"></rect><text class="strong" text-anchor="middle" x="310.0" y="309.0">Scheduler</text><rect class="node teal" height="40" rx="6" width="170" x="425" y="285"></rect><text class="strong" text-anchor="middle" x="510.0" y="309.0">CQE Write</text><path class="edge blue" d="M110 285 V190 M105 197 L110 190 L115 197"></path><path class="edge orange" d="M310 190 L310 285"></path><path class="edge orange" d="M306 279 L310 285 L314 279"></path><path class="edge teal" d="M510 285 V190 M505 197 L510 190 L515 197"></path><text class="small" text-anchor="middle" x="157" y="230">Fetch WQE</text><text class="small" text-anchor="middle" x="335" y="230">MMIO</text><text class="small" text-anchor="middle" x="550" y="230">DMA</text><path class="edge muted" d="M110 325 V350 H310 M310 325 V370 M510 325 V350 H310"></path><rect class="node blue" height="48" rx="6" width="230" x="195" y="370"></rect><text class="strong" text-anchor="middle" x="310.0" y="398.0">DMA / Network Engine</text></svg><figcaption>实际 mlx5 实现还涉及 Doorbell Record、UAR、BlueFlame、内存屏障及多种队列访问方式。</figcaption></figure>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>知识点</th>
+<th>需要理解到什么程度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WQE Layout</td>
+<td>软件如何将 WR 编码为硬件描述符</td>
+</tr>
+<tr>
+<td>SQ Ring Buffer</td>
+<td>Producer Index、Consumer Index、Wrap Around</td>
+</tr>
+<tr>
+<td>Doorbell Record</td>
+<td>软件与设备如何维护队列进度</td>
+</tr>
+<tr>
+<td>UAR</td>
+<td>用户态如何访问设备映射区域</td>
+</tr>
+<tr>
+<td>MMIO</td>
+<td>CPU 如何直接通知 PCIe 设备</td>
+</tr>
+<tr>
+<td>BlueFlame</td>
+<td>mlx5 如何通过特定提交机制降低延迟</td>
+</tr>
+<tr>
+<td>CQE Owner Bit</td>
+<td>CPU 如何判断 CQE 是否由硬件更新</td>
+</tr>
+<tr>
+<td>Memory Barrier</td>
+<td>为什么必须保证 WQE 写入先于 Doorbell</td>
+</tr>
+<tr>
+<td>Endianness</td>
+<td>硬件描述符为何需要字节序转换</td>
+</tr>
+<tr>
+<td>CQ Polling</td>
+<td>如何解析硬件 Completion 并回收队列空间</td>
+</tr>
+</tbody>
+</table></div>
+<p>当你理解这些机制后，就更容易理解 GPU 侧直接构造 WQE、操作 Doorbell、维护队列索引，并使用特定的内存序和同步机制的设计。从概念上说，GPU-initiated RDMA 的一个重要变化，就是将传统由 CPU 执行的部分数据路径操作转移到 GPU，但具体能力与实现依赖网卡、GPU、驱动和通信库。</p>
+<h2 id="sec-21">七、第五轮：GPU Direct RDMA 专题</h2>
+<p>先从 perftest 中的 GPU Memory Backend 开始，追踪 GPU Buffer 的分配、MR 注册、WR 构造与实际传输过程。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>实验</th>
+<th>发送端内存</th>
+<th>接收端内存</th>
+<th>研究目标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Host</td>
+<td>Host</td>
+<td>标准 RDMA 性能基线</td>
+</tr>
+<tr>
+<td>B</td>
+<td>GPU</td>
+<td>Host</td>
+<td>NIC 读取 GPU Memory</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Host</td>
+<td>GPU</td>
+<td>NIC 写入 GPU Memory</td>
+</tr>
+<tr>
+<td>D</td>
+<td>GPU</td>
+<td>GPU</td>
+<td>端到端 GDR 性能</td>
+</tr>
+<tr>
+<td>E</td>
+<td>GPU</td>
+<td>GPU</td>
+<td>不同 GPU-NIC PCIe/NUMA 拓扑</td>
+</tr>
+<tr>
+<td>F</td>
+<td>GPU</td>
+<td>GPU</td>
+<td>不同 MR 注册机制</td>
+</tr>
+<tr>
+<td>G</td>
+<td>GPU</td>
+<td>GPU</td>
+<td>VMM 映射、注册生命周期与正确性</td>
+</tr>
+</tbody>
+</table></div>
+<p>这里尤其值得区分：</p>
+<figure class="panel"><h4>CPU-initiated 与 GPU-initiated RDMA</h4><div class="grid2"><div><h5>CPU-initiated GDR</h5><svg role="img" viewbox="0 0 300 260" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow300260" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke"></path></marker></defs><rect class="node gray" height="44" rx="6" width="210" x="45" y="5"></rect><text class="strong" text-anchor="middle" x="150.0" y="31.0">CPU</text><path class="edge orange" d="M150 49 L150 100"></path><path class="edge orange" d="M146 94 L150 100 L154 94"></path><text class="small" text-anchor="middle" x="225" y="77">Post WR</text><rect class="node blue" height="44" rx="6" width="210" x="45" y="100"></rect><text class="strong" text-anchor="middle" x="150.0" y="126.0">NIC</text><path class="edge teal" d="M150 144 L150 205"></path><path class="edge teal" d="M146 199 L150 205 L154 199"></path><path class="edge teal" d="M145 151 L150 144 L155 151"></path><text class="small" text-anchor="middle" x="185" y="177">DMA</text><rect class="node teal" height="44" rx="6" width="210" x="45" y="205"></rect><text class="strong" text-anchor="middle" x="150.0" y="231.0">GPU Memory</text></svg><p>CPU 发起通信请求，NIC 直接访问 GPU Memory。</p></div><div><h5>GPU-initiated RDMA</h5><svg role="img" viewbox="0 0 300 260" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow300260" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke"></path></marker></defs><rect class="node teal" height="44" rx="6" width="210" x="45" y="5"></rect><text class="strong" text-anchor="middle" x="150.0" y="31.0">GPU Kernel</text><path class="edge orange" d="M150 49 L150 100"></path><path class="edge orange" d="M146 94 L150 100 L154 94"></path><text class="small" text-anchor="middle" x="225" y="77">WQE / Doorbell</text><rect class="node blue" height="44" rx="6" width="210" x="45" y="100"></rect><text class="strong" text-anchor="middle" x="150.0" y="126.0">NIC</text><path class="edge teal" d="M150 144 L150 205"></path><path class="edge teal" d="M146 199 L150 205 L154 199"></path><path class="edge teal" d="M145 151 L150 144 L155 151"></path><text class="small" text-anchor="middle" x="185" y="177">DMA</text><rect class="node teal" height="44" rx="6" width="210" x="45" y="205"></rect><text class="strong" text-anchor="middle" x="150.0" y="231.0">GPU Memory</text></svg><p>GPU 发起数据路径通信操作，CPU 通常仍参与初始化和资源管理。</p></div></div><figcaption></figcaption></figure>
+<p>GPUDirect RDMA 解决的是 NIC 能否直接访问 GPU Memory 的问题，而 GPU-initiated RDMA 进一步解决由谁负责发起通信请求的问题。这是两个不同的技术维度。</p>
+<p>这一阶段还应该重点研究：</p>
+<ul>
+<li><code>ibv_reg_mr()</code> 与 <code>ibv_reg_dmabuf_mr()</code> 的注册路径及适用条件。</li>
+<li>GPU 虚拟地址、物理页、IOVA 与 NIC Memory Translation 的关系。</li>
+<li>MR 注册与 GPU Memory Mapping 的生命周期关系。</li>
+<li>PCIe ACS、ATS、IOMMU 对 P2P DMA 路径的影响。</li>
+<li>RDMA Completion 与 GPU 内存可见性之间的关系。</li>
+</ul>
+<h2 id="sec-22">八、配套的性能实验矩阵</h2>
+<p>不建议直接做所有参数的笛卡尔积实验。应该先单变量扫描，确定性能瓶颈区域，再针对有明显交互作用的参数进行联合扫描。</p>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>实验组</th>
+<th>改变的参数</th>
+<th>建议取值</th>
+<th>观察指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E01</td>
+<td>Message Size</td>
+<td>2 B–8 MiB，按 2 的幂扫描</td>
+<td>BW、Latency、Mops/s</td>
+</tr>
+<tr>
+<td>E02</td>
+<td>TX Depth</td>
+<td>1、2、4、8、16、32、64、128、256</td>
+<td>在途请求饱和点</td>
+</tr>
+<tr>
+<td>E03</td>
+<td>QP Number</td>
+<td>1、2、4、8、16</td>
+<td>多 QP 扩展性</td>
+</tr>
+<tr>
+<td>E04</td>
+<td>Post List</td>
+<td>1、2、4、8、16</td>
+<td>小消息吞吐量</td>
+</tr>
+<tr>
+<td>E05</td>
+<td>CQ Moderation</td>
+<td>1、2、4、8、16、32</td>
+<td>CPU 开销、消息速率</td>
+</tr>
+<tr>
+<td>E06</td>
+<td>Inline Size</td>
+<td>0、32、64、128 等</td>
+<td>小消息延迟</td>
+</tr>
+<tr>
+<td>E07</td>
+<td>MTU</td>
+<td>1024、2048、4096</td>
+<td>报文处理与协议开销</td>
+</tr>
+<tr>
+<td>E08</td>
+<td>NUMA</td>
+<td>Local、Remote</td>
+<td>PCIe、CPU 内存访问开销</td>
+</tr>
+<tr>
+<td>E09</td>
+<td>Opcode</td>
+<td>SEND、WRITE、READ、Atomic</td>
+<td>不同通信原语的瓶颈</td>
+</tr>
+<tr>
+<td>E10</td>
+<td>Memory Type</td>
+<td>Host、GPU</td>
+<td>GDR 数据路径开销</td>
+</tr>
+<tr>
+<td>E11</td>
+<td>Direction</td>
+<td>单向、双向</td>
+<td>全双工链路利用率</td>
+</tr>
+<tr>
+<td>E12</td>
+<td>NIC</td>
+<td>不同 NIC 及端口组合</td>
+<td>网络连通性、拓扑影响</td>
+</tr>
+</tbody>
+</table></div>
+<p>具体参数取值需要受设备能力、QP 配置、perftest 版本及两端网络环境约束。你应该重点理解下面几类性能曲线。以下均为归一化的示意模型，不是真实 ConnectX-7 实测数据。</p>
+<figure class="panel"><h4>归一化性能趋势示意</h4><div class="grid2"><div><h5>Message Size vs Bandwidth</h5><svg role="img" viewbox="0 0 320 180" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow320180" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke"></path></marker></defs><path class="edge muted" d="M40 12 V150 H310"></path><path class="edge muted" d="M40 30 H310" stroke-dasharray="4 4"></path><path class="edge blue" d="M40 145 C80 145 112 110 150 70 S205 30 300 30" stroke-width="3"></path><text class="small" text-anchor="middle" x="40" y="168">2 B</text><text class="small" text-anchor="middle" x="170" y="168">4 KiB</text><text class="small" text-anchor="middle" x="300" y="168">8 MiB</text></svg><p>从消息处理受限过渡到链路带宽受限。</p></div><div><h5>TX Depth vs Bandwidth</h5><svg role="img" viewbox="0 0 320 180" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow320180" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke"></path></marker></defs><path class="edge muted" d="M40 12 V150 H310"></path><path class="edge muted" d="M40 30 H310" stroke-dasharray="4 4"></path><path class="edge teal" d="M40 145 L65 130 L95 90 L125 45 L150 30 H300" stroke-width="3"></path><text class="small" text-anchor="middle" x="40" y="168">1</text><text class="small" text-anchor="middle" x="170" y="168">32</text><text class="small" text-anchor="middle" x="300" y="168">256</text></svg><p>增加 Outstanding Requests，直到链路饱和。</p></div><div><h5>Post List vs Message Rate</h5><svg role="img" viewbox="0 0 320 180" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow320180" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke"></path></marker></defs><path class="edge muted" d="M40 12 V150 H310"></path><path class="edge muted" d="M40 30 H310" stroke-dasharray="4 4"></path><path class="edge orange" d="M40 140 Q90 55 150 38 T300 30" stroke-width="3"></path><text class="small" text-anchor="middle" x="40" y="168">1</text><text class="small" text-anchor="middle" x="170" y="168">8</text><text class="small" text-anchor="middle" x="300" y="168">32</text></svg><p>CPU 提交受限时，批量提交有望降低单位 WR 开销。</p></div><div><h5>QP Number vs Bandwidth</h5><svg role="img" viewbox="0 0 320 180" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow320180" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3"><path d="M0 0 L6 3 L0 6" fill="none" stroke="context-stroke"></path></marker></defs><path class="edge muted" d="M40 12 V150 H310"></path><path class="edge muted" d="M40 30 H310" stroke-dasharray="4 4"></path><path class="edge purple" d="M40 112 L72 70 L120 43 L165 30 H240 L300 43" stroke-width="3"></path><text class="small" text-anchor="middle" x="40" y="168">1</text><text class="small" text-anchor="middle" x="170" y="168">4</text><text class="small" text-anchor="middle" x="300" y="168">16</text></svg><p>并行度增加可能带来收益，也可能产生队列与缓存竞争。</p></div></div><figcaption>非实测数据，趋势仅用于解释可能的瓶颈。</figcaption></figure>
+<p>实验的目的不是让真实曲线一定符合这些示意曲线，而是理解为什么会符合或者为什么不符合。后者通常更具有工程价值。</p>
+<h2 id="sec-23">九、建议自己实现 Mini-RDMA 和 Mini-perftest</h2>
+<p>推荐将两个学习练习合并成一个逐步演进的 C++17 项目，而不是建立两个相互独立的仓库。资源管理和传输接口可以复用，Benchmark 则作为通信库的应用层。以下仅是基于两个目标仓库的动手练习结构，并非另外需要研究的外部仓库。</p>
+<pre><code class="language-text">mini-rdma/
+├── CMakeLists.txt
+├── include/
+│   └── mini_rdma/
+│       ├── device.hpp
+│       ├── context.hpp
+│       ├── memory.hpp
+│       ├── queue_pair.hpp
+│       ├── completion.hpp
+│       ├── connection.hpp
+│       └── transport.hpp
+├── src/
+│   ├── device.cpp
+│   ├── context.cpp
+│   ├── memory.cpp
+│   ├── queue_pair.cpp
+│   ├── completion.cpp
+│   ├── connection.cpp
+│   └── transport.cpp
+├── examples/
+│   ├── rdma_info.cpp
+│   ├── send_recv.cpp
+│   ├── rdma_write.cpp
+│   ├── rdma_read.cpp
+│   └── rdma_atomic.cpp
+├── benchmark/
+│   ├── write_bw.cpp
+│   ├── write_lat.cpp
+│   ├── read_bw.cpp
+│   └── benchmark_common.hpp
+├── tests/
+│   ├── test_connection.cpp
+│   ├── test_correctness.cpp
+│   └── test_memory.cpp
+├── scripts/
+│   ├── sweep_msg_size.py
+│   ├── sweep_tx_depth.py
+│   ├── sweep_qp.py
+│   └── plot_results.py
+└── docs/
+    ├── verbs.md
+    ├── connection.md
+    ├── performance.md
+    └── mlx5_internals.md
+</code></pre>
+<p>建议按版本迭代，而不是一开始就设计复杂的通信库抽象。</p>
+<figure class="panel"><h4>Mini-RDMA 开发路线</h4><div class="progress"><div id="progressbar"></div></div><p id="progressText">0 / 10</p><label class="task"><input class="taskcheck" type="checkbox"/><span><b>V0.1 · Device Discovery</b><small>实现精简版 ibv_devinfo</small></span></label><label class="task"><input class="taskcheck" type="checkbox"/><span><b>V0.2 · RC Connection</b><small>TCP Bootstrap、QP 状态转换</small></span></label><label class="task"><input class="taskcheck" type="checkbox"/><span><b>V0.3 · Basic Transport</b><small>SEND、WRITE、READ、Atomic</small></span></label><label class="task"><input class="taskcheck" type="checkbox"/><span><b>V0.4 · Correctness</b><small>Payload 校验、错误处理与资源生命周期</small></span></label><label class="task"><input class="taskcheck" type="checkbox"/><span><b>V0.5 · Basic Benchmark</b><small>带宽、延迟、消息速率</small></span></label><label class="task"><input class="taskcheck" type="checkbox"/><span><b>V0.6 · Pipelined Transport</b><small>Outstanding WR、TX Depth</small></span></label><label class="task"><input class="taskcheck" type="checkbox"/><span><b>V0.7 · Posting Optimization</b><small>Post List、Inline、CQ Moderation</small></span></label><label class="task"><input class="taskcheck" type="checkbox"/><span><b>V0.8 · Multi-QP Transport</b><small>多 QP 与队列调度</small></span></label><label class="task"><input class="taskcheck" type="checkbox"/><span><b>V0.9 · GPU Memory</b><small>GDR、GPU Buffer Registration</small></span></label><label class="task"><input class="taskcheck" type="checkbox"/><span><b>V1.0 · Communication Engine</b><small>异步请求、完成管理、传输抽象</small></span></label><button id="copytasks">复制开发清单</button><span id="copyStatus" role="status"></span><figcaption>勾选进度保存在当前浏览器本地（若浏览器允许）。</figcaption></figure>
+<p>最终 V1.0 可以尝试增加 Memory Registration Cache、Endpoint Management、异步 Batch Transfer、Completion Tracking 和多 NIC 调度。但这些应该建立在最小通信原语和性能模型都已经掌握的基础之上。</p>
+<h2 id="sec-24">十、最终源码阅读清单</h2>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th style="text-align:right">顺序</th>
+<th>仓库</th>
+<th>阅读内容</th>
+<th>阅读方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">1</td>
+<td>rdma-core</td>
+<td><code>device_list.c</code></td>
+<td>精读</td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td>rdma-core</td>
+<td><code>devinfo.c</code></td>
+<td>选择性阅读</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td>perftest</td>
+<td>README、CLI</td>
+<td>实验</td>
+</tr>
+<tr>
+<td style="text-align:right">4</td>
+<td>rdma-core</td>
+<td><code>rc_pingpong.c</code></td>
+<td>逐函数精读、手写</td>
+</tr>
+<tr>
+<td style="text-align:right">5</td>
+<td>rdma-core</td>
+<td>Verbs Man Pages</td>
+<td>按 API 查阅</td>
+</tr>
+<tr>
+<td style="text-align:right">6</td>
+<td>rdma-core</td>
+<td><code>rping.c</code></td>
+<td>按连接和传输流程阅读</td>
+</tr>
+<tr>
+<td style="text-align:right">7</td>
+<td>perftest</td>
+<td><code>write_bw.c</code></td>
+<td>理解整体框架</td>
+</tr>
+<tr>
+<td style="text-align:right">8</td>
+<td>perftest</td>
+<td><code>perftest_resources.h</code></td>
+<td>理解核心数据结构</td>
+</tr>
+<tr>
+<td style="text-align:right">9</td>
+<td>perftest</td>
+<td><code>ctx_set_send_wqes()</code></td>
+<td>精读</td>
+</tr>
+<tr>
+<td style="text-align:right">10</td>
+<td>perftest</td>
+<td><code>run_iter_bw()</code></td>
+<td>精读、手写</td>
+</tr>
+<tr>
+<td style="text-align:right">11</td>
+<td>perftest</td>
+<td><code>write_lat.c</code> 及延迟测试循环</td>
+<td>精读</td>
+</tr>
+<tr>
+<td style="text-align:right">12</td>
+<td>perftest</td>
+<td><code>perftest_communication.c</code></td>
+<td>按需</td>
+</tr>
+<tr>
+<td style="text-align:right">13</td>
+<td>perftest</td>
+<td>READ、SEND、Atomic 测试</td>
+<td>对比阅读</td>
+</tr>
+<tr>
+<td style="text-align:right">14</td>
+<td>rdma-core</td>
+<td><code>verbs.h</code>、<code>driver.h</code></td>
+<td>API 分发机制</td>
+</tr>
+<tr>
+<td style="text-align:right">15</td>
+<td>rdma-core</td>
+<td><code>providers/mlx5/qp.c</code></td>
+<td>深入 WQE、Doorbell</td>
+</tr>
+<tr>
+<td style="text-align:right">16</td>
+<td>rdma-core</td>
+<td><code>providers/mlx5/cq.c</code></td>
+<td>深入 CQE、Polling</td>
+</tr>
+<tr>
+<td style="text-align:right">17</td>
+<td>rdma-core</td>
+<td>MR 注册与 uverbs 路径</td>
+<td>深入 DMA、GDR</td>
+</tr>
+<tr>
+<td style="text-align:right">18</td>
+<td>perftest</td>
+<td>CUDA Memory Backend</td>
+<td>GDR 实验</td>
+</tr>
+</tbody>
+</table></div>
+<p>这里采用的是上游 master 的源码组织作为参考，原讲解核对了部分关键源码，但没有完整 checkout、编译和逐文件验证两个仓库。具体函数位置、条件编译分支及 Memory Backend 实现可能随版本变化，正式开展学习时建议固定 Git Commit，并尽量匹配实验服务器所使用的 rdma-core 和 perftest 版本。</p>
+<p><strong>对于现阶段，最值得投入时间的其实只有四个源码切入点：</strong></p>
+<p><code>rc_pingpong.c</code> → <code>write_bw.c</code> → <code>run_iter_bw()</code> → <code>providers/mlx5/qp.c</code></p>
+<p>它们分别对应四个递进的能力层次：正确编写 RDMA 程序、设计通信测试程序、构建高性能通信流水线、理解软件如何驱动网卡硬件。这条主线学完后，再扩展到 MR 注册、GPUDirect RDMA、mlx5 Direct Verbs、GPU-initiated RDMA，比从头通读两个大型仓库更符合网络与通信工程的知识需求。</p>
+<footer>独立离线文档 · 所有图形、公式、样式及交互均内嵌。仓库链接仅供在线查阅，不影响离线阅读。保留原技术路线，移除其他仓库的延伸讨论；交互模型修正了在途请求上限与部分 MR 权限标注。</footer></main><script>
+const $=id=>document.getElementById(id), val=id=>Number($(id).value), put=(id,v)=>$(id).textContent=v;
+const S=(w,h,b)=>`<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img">${b}</svg>`;
+const T=(x,y,t,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" class="small">${t}</text>`;
+const R=(x,y,w,h,t,c='blue')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" class="node ${c}"/>${T(x+w/2,y+h/2+4,t)}`;
+const P=(d,c='muted',extra='')=>`<path d="${d}" class="edge ${c}" ${extra}/>`;
+function bw(){const rate=val('rate'),lat=val('lat'),d=val('depth'),sz=2**val('sizeExp'),cap=rate*1e9/8,limit=Math.min(cap,d*sz/(lat*1e-6));put('sizeValue',sz<1024?sz+' B':sz<1048576?sz/1024+' KiB':sz/1048576+' MiB');put('latValue',lat+' μs');put('depthValue',d);put('bw',(limit/1e9).toFixed(2)+' GB/s');put('util',(limit/cap*100).toFixed(1)+'%');put('mops',(limit/sz/1e6).toFixed(2)+' Mops/s');put('needed',Math.ceil(cap*lat*1e-6/sz));put('bwdesc',limit<cap?'当前模型主要受在途请求数量限制，增加 TX Depth 或 Message Size 可以提升理论吞吐。':'当前模型已达到链路速率上限，继续增加 TX Depth 不会提高此模型中的带宽。');let b=T(60,16,'Bandwidth (GB/s)','start');for(let i=0;i<=4;i++){let y=240-i*50;b+=P(`M60 ${y} H600`,'muted','opacity=".2"')+T(50,y+4,(cap/1e9*i/4).toFixed(1),'end')}let p='';for(let i=1;i<=256;i++)p+=(i===1?'M':'L')+(60+(i-1)*540/255)+' '+(240-200*Math.min(1,i*sz/(lat*1e-6)/cap))+' ';b+=P(p,'teal','stroke-width="3"');const x=60+(d-1)*540/255;b+=P(`M${x} 40 V240`,'orange','stroke-dasharray="4 4"')+`<circle cx="${x}" cy="${240-200*limit/cap}" r="5" fill="var(--orange)"/>`;for(const n of [1,64,128,192,256])b+=T(60+(n-1)*540/255,260,n);b+=T(330,282,'TX Depth');$('bwchart').innerHTML=S(620,290,b)}
+function op(){const o=$('op').value,rev=o==='READ'||o==='ATOMIC';let b='';for(const x of [10,390]){b+=`<rect x="${x}" y="5" width="220" height="300" rx="7" class="zone gray"/>`+T(x+110,25,x===10?'Local Host':'Remote Host')+R(x+30,40,160,44,'CPU','gray')+R(x+30,125,160,55,(x===10?(rev?'Destination':'Source'):(o==='READ'?'Source':o==='ATOMIC'?'Remote value':'Destination'))+' MR','teal')+R(x+30,245,160,44,'RDMA NIC');}b+=P('M120 84 V125','gray','stroke-dasharray="4 4"')+T(120,106,'post_send');if(o==='SEND'){b+=P('M500 84 H605 V267 H580','orange','stroke-dasharray="4 4"')+T(500,107,'post_recv')}else b+=T(500,107,'No Receive WR');if(rev){b+=P('M500 180 V245 M495 238 L500 245 L505 238 M420 275 H200 M207 270 L200 275 L207 280 M120 245 V180 M115 187 L120 180 L125 187','teal','stroke-width="3"')+P('M200 255 H420 M413 250 L420 255 L413 260','blue','stroke-dasharray="5 4"')+T(310,242,o==='READ'?'Read request':'Atomic request')+T(310,295,o==='READ'?'Read response':'Old value')}else{b+=P('M120 180 V245 M115 238 L120 245 L125 238 M200 267 H420 M413 262 L420 267 L413 272 M500 245 V180 M495 187 L500 180 L505 187','teal','stroke-width="3"')+T(310,250,'Payload')}$('opchart').innerHTML=S(620,310,b);put('opcode',({SEND:'IBV_WR_SEND',WRITE:'IBV_WR_RDMA_WRITE',READ:'IBV_WR_RDMA_READ',ATOMIC:'IBV_WR_ATOMIC_FETCH_AND_ADD'})[o]);put('recv',o==='SEND'?'必须预提交':'不需要');put('perm',({SEND:'LOCAL_WRITE',WRITE:'REMOTE_WRITE + LOCAL_WRITE',READ:'REMOTE_READ',ATOMIC:'REMOTE_ATOMIC + LOCAL_WRITE'})[o]);put('cqe',o==='SEND'?'产生':'不产生');put('opdesc',({SEND:'发送端读取本地缓冲区，远端 NIC 写入预提交 Receive WR 指定的缓冲区。',WRITE:'发送端 NIC 读取本地缓冲区，远端 NIC 写入指定地址。',READ:'本地 NIC 发起读取请求，远端读取内存并返回数据；本地 NIC 写入本地缓冲区。',ATOMIC:'远端 NIC 执行受支持的原子操作，结果（旧值）返回本地缓冲区。'})[o])}
+function pipeline(){const serial=$('pipeline').value==='serial',depth=serial?1:val('pipelineDepth'),starts=[];$('pipelineDepth').disabled=serial;put('pdValue',depth);for(let i=0;i<8;i++)starts.push(Math.max(i?starts[i-1]+2:0,i>=depth?starts[i-depth]+7:0));const dur=starts[7]+7,scale=540/56;let b='';for(let t=0;t<=56;t+=7)b+=P(`M${60+t*scale} 15 V310`,'muted','opacity=".16"')+T(60+t*scale,330,t);for(let i=0;i<8;i++){b+=T(52,36+i*36,'WR '+(i+1),'end');for(const [off,len,c] of [[0,1,'gray'],[1,5,'blue'],[6,1,'teal']])b+=`<rect x="${60+(starts[i]+off)*scale}" y="${17+i*36}" width="${len*scale}" height="25" rx="2" fill="var(--${c})" opacity=".85"/>`}b+=T(330,353,'Time (μs)');$('pipelinechart').innerHTML=S(620,360,b);put('duration',dur+' μs');put('throughput',(8/dur).toFixed(2)+' Mops/s');put('speedup',(56/dur).toFixed(2)+'×')}
+function batch(){let a=val('batch'),m=val('moderation'),b=T(10,16,'CPU · ibv_post_send()','start');for(let i=0;i<8/a;i++){const x=10+i*a*75;b+=R(x,30,a*75-5,38,'DB '+(i+1),'orange')+P(`M${x+a*75/2} 68 V105`,'orange')}b+=T(10,98,'SQ','start');for(let i=0;i<8;i++){let x=10+i*75;b+=R(x,110,70,48,'WQE '+(i+1));if((i+1)%m===0)b+=P(`M${x+35} 158 V220`,'teal')+R(x,220,70,40,'CQE '+(i+1),'teal')}b+=T(10,205,'CQ','start')+T(310,287,'CPU · ibv_poll_cq()');$('batchchart').innerHTML=S(620,295,b);put('wrn',8);put('dbn',8/a);put('cqn',8/m)}
+const tasks=[...document.querySelectorAll('.taskcheck')];function progress(){let n=tasks.filter(x=>x.checked).length;put('progressText',n+' / 10');$('progressbar').style.width=n*10+'%';try{localStorage.setItem('rdma-tasks',JSON.stringify(tasks.map(x=>x.checked)))}catch(e){}}
+try{const a=JSON.parse(localStorage.getItem('rdma-tasks')||'[]');tasks.forEach((x,i)=>x.checked=!!a[i]);const t=localStorage.getItem('rdma-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+if(!document.documentElement.dataset.theme)document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';$('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('rdma-theme',t)}catch(e){}};$('print').onclick=()=>window.print();tasks.forEach(x=>x.addEventListener('change',progress));$('copytasks').onclick=async()=>{const str=tasks.map(x=>`- [${x.checked?'x':' '}] ${x.parentElement.innerText.trim().replace(/\n/g,': ')}`).join('\n');try{await navigator.clipboard.writeText(str);put('copyStatus','已复制')}catch(e){const t=document.createElement('textarea');t.value=str;document.body.append(t);t.select();let ok=document.execCommand('copy');if(ok)t.remove();put('copyStatus',ok?'已复制':'请手动复制选中的清单文本')}};
+for(const [ids,f] of [[['rate','lat','depth','sizeExp'],bw],[['op'],op],[['pipeline','pipelineDepth'],pipeline],[['batch','moderation'],batch]])for(const id of ids)$(id).addEventListener('input',f);bw();op();pipeline();batch();progress();
+</script></body></html>

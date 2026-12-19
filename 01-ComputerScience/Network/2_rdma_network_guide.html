@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>传统网络最小知识集：面向 RoCEv2 与原生 InfiniBand 的 RDMA 学习指南</title>
+<style>
+:root{
+  --bg:#f5f7fa;--paper:#fff;--ink:#202938;--muted:#667085;--line:#dce3eb;
+  --blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--purple:#9333ea;
+  --soft:#eef2f7;--code:#111827;--code-ink:#e5e7eb;--shadow:0 8px 28px rgba(20,35,55,.07);
+  --radius:14px;--max:1120px;
+}
+[data-theme="dark"]{
+  --bg:#0d1420;--paper:#141e2c;--ink:#e6edf6;--muted:#a2afc0;--line:#2b394b;
+  --soft:#1c2939;--code:#080d15;--code-ink:#e5e7eb;--shadow:0 8px 28px rgba(0,0,0,.22);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.78 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:var(--max);margin:auto;padding:10px 22px;display:flex;gap:14px;align-items:center}
+.brand{font-weight:750;letter-spacing:.01em;white-space:nowrap}
+.top-actions{margin-left:auto;display:flex;gap:8px}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);padding:7px 12px}
+button:hover,.btn:hover{border-color:var(--blue)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.layout{max-width:var(--max);margin:26px auto 70px;padding:0 22px;display:grid;grid-template-columns:245px minmax(0,1fr);gap:28px}
+nav.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 14px;box-shadow:var(--shadow)}
+.toc strong{display:block;font-size:13px;color:var(--muted);margin:0 0 9px;text-transform:uppercase;letter-spacing:.07em}
+.toc a{display:block;color:var(--muted);font-size:13px;padding:5px 8px;border-radius:7px;line-height:1.5}
+.toc a:hover,.toc a.active{background:var(--soft);color:var(--blue);text-decoration:none}
+main{min-width:0}
+.hero{background:linear-gradient(135deg,#10233e,#164e63 70%,#0d9488);color:white;border-radius:18px;padding:34px 34px 30px;margin-bottom:25px;box-shadow:var(--shadow)}
+.hero .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+.hero h1{font-size:clamp(27px,4vw,40px);line-height:1.25;margin:10px 0 12px}
+.hero p{max-width:800px;color:#e1edf4;margin:0}
+article{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,3vw,36px);box-shadow:var(--shadow)}
+h2{font-size:25px;line-height:1.35;margin:38px 0 14px;padding-top:5px}
+h2:first-child{margin-top:0}
+h3{font-size:19px;margin:25px 0 9px;line-height:1.45}
+h4{font-size:16px;margin:18px 0 7px}
+p{margin:10px 0 15px}
+.lead{font-size:17px}
+.callout{border-left:4px solid var(--teal);background:color-mix(in srgb,var(--teal) 8%,var(--paper));padding:13px 17px;border-radius:0 10px 10px 0;margin:18px 0}
+.note{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;margin:14px 0 20px;font-size:14px}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:700}
+tr:last-child td{border-bottom:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--soft);padding:.12em .34em;border-radius:5px}
+pre{margin:13px 0 19px;padding:16px 18px;background:var(--code);color:var(--code-ink);border-radius:11px;overflow:auto;line-height:1.55;font-size:13px;border:1px solid #263244}
+pre code{background:none;padding:0;color:inherit;font-size:inherit}
+.code-label{font-size:11px;color:var(--muted);margin:0 0 -8px 2px}
+.diagram,.interactive{border:1px solid var(--line);border-radius:14px;padding:17px;margin:18px 0;background:var(--paper)}
+.diagram svg{display:block;width:100%;height:auto;max-height:360px}
+figcaption,.caption{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.55}
+svg text{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.segmented{display:inline-flex;gap:3px;background:var(--soft);padding:3px;border-radius:10px}
+.segmented button{border:0;background:transparent;padding:6px 11px;font-size:13px}
+.segmented button[aria-pressed="true"]{background:var(--paper);box-shadow:0 1px 5px #0002;color:var(--blue);font-weight:700}
+.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.metric{background:var(--soft);padding:12px 14px;border-radius:10px}
+.metric small{display:block;color:var(--muted);font-size:12px}
+.metric strong{font-size:24px;font-variant-numeric:tabular-nums;line-height:1.4}
+input[type=range]{width:100%;accent-color:var(--teal)}
+label{font-size:14px;font-weight:600}
+.control-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:11px 0 4px}
+.progress{height:8px;background:var(--soft);border-radius:20px;overflow:hidden}
+.progress>span{display:block;height:100%;background:var(--teal);width:0;transition:width .2s}
+.legend{display:flex;flex-wrap:wrap;gap:13px;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.checklist label{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:11px 0}
+.checklist input{margin-top:6px;accent-color:var(--teal)}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin:12px 0}
+summary{cursor:pointer;font-weight:650}
+hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+.footer{color:var(--muted);font-size:12px;margin:22px 4px}
+kbd{font:12px ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:2px 5px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.toc{position:relative!important;top:auto!important;max-height:260px!important}.toc-list{columns:2}.hero{padding:26px 23px}}
+@media(max-width:540px){.layout{padding:0 12px;margin-top:13px}.topbar-inner{padding:9px 12px}.brand{font-size:13px}.hero{border-radius:12px}.metric-grid{grid-template-columns:1fr 1fr}article{padding:18px 15px}table{font-size:12px}th,td{padding:7px}}
+@media print{
+  :root{--bg:#fff;--paper:#fff;--ink:#111;--muted:#555;--line:#bbb;--soft:#f2f2f2}
+  body{background:#fff;font-size:11pt}.topbar,nav.toc,.top-actions,.controls button,.no-print{display:none!important}
+  .layout{display:block;margin:0;padding:0;max-width:none}article{box-shadow:none;border:0;padding:0}.hero{background:#e8eef5!important;color:#111;box-shadow:none;break-inside:avoid}.hero p{color:#333}
+  .diagram,.interactive,table,pre{break-inside:avoid}.interactive{border:1px solid #aaa}
+  a{color:#111;text-decoration:none}h2{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="topbar-inner">
+  <div class="brand">网卡 / RDMA 学习手册</div>
+  <div class="top-actions">
+   <button id="themeBtn" type="button" aria-label="切换深浅色主题">切换深色</button>
+   <button type="button" onclick="window.print()">打印 / 导出 PDF</button>
+  </div>
+ </div>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="目录">
+ <strong>Contents · 目录</strong>
+ <div class="toc-list">
+  <a href="#route">一、学习路线与知识结构</a>
+  <a href="#model">二、网络通信的基本模型</a>
+  <a href="#ethernet">三、Ethernet</a>
+  <a href="#ip">四、IP 与路由</a>
+  <a href="#arp">五、ARP</a>
+  <a href="#mtu">六、MTU</a>
+  <a href="#udp">七、UDP 与 RoCEv2</a>
+  <a href="#tcp">八、TCP 可靠传输</a>
+  <a href="#flow">九、Flow Control</a>
+  <a href="#congestion">十、Congestion Control</a>
+  <a href="#labs">十一、Linux 实践</a>
+  <a href="#acceptance">十二、学习验收与后续路线</a>
+ </div>
+</nav>
+<main>
+ <section class="hero">
+  <div class="eyebrow">Networking Fundamentals · RoCEv2 / InfiniBand</div>
+  <h1>传统网络最小知识集</h1>
+  <p>面向 RoCEv2、原生 InfiniBand（IB）与 GPU-NIC 通信的精简网络基础课程。以数据传输路径为主线，以协议所解决的问题为核心，以性能分析为最终目标。</p>
+ </section>
+ <article>
+  <p class="lead">对于以 RDMA 与 GPU-NIC 通信为目标的网络学习，建议采用<strong>以数据传输路径为主线、以协议所解决的问题为核心、以性能分析为最终目标</strong>的学习方式。不必按照传统计算机网络教材，从物理层到应用层完整学习一遍，而是先理解一条消息如何从一台机器的内存传输到另一台机器的内存，以及整个过程中需要解决哪些问题。</p>
+  <p>两台主机各有一块 RDMA 网卡，A 要把一段内存写入 B。学习时可以沿同一笔 Write 追问四件事：数据怎么到达、怎么分包、怎么保证正确、并发时为什么变慢。走 RoCEv2 时，按顺序阅读 Ethernet、IP、ARP 和 UDP；走原生 IB 时，先读第二章，再沿第三至七章的 IB 说明理解同一子网内的传输。两条路线在第八章汇合，一起学习可靠连接（RC）及其性能。</p>
+
+  <h2 id="route">一、学习路线与知识结构</h2>
+  <table>
+   <thead><tr><th>阶段</th><th>学习主题</th><th>需要解决的核心问题</th><th>与 RoCEv2 的关系</th><th>与原生 IB 的关系</th></tr></thead>
+   <tbody>
+    <tr><td rowspan="3">1. 数据如何到达</td><td>Ethernet、MAC、交换机</td><td>如何在局域网络中转发数据？</td><td>RoCE 的二层传输</td><td>交换机按目的 LID 转发；Subnet Manager 配置路径</td></tr>
+    <tr><td>IP、子网、路由</td><td>如何跨网络传输数据？</td><td>RoCEv2 的三层可路由性</td><td>先掌握子网内的 LID，再按需学习 GID 与 IB Router</td></tr>
+    <tr><td>ARP</td><td>如何从下一跳 IP 获得 MAC 地址？</td><td>Address Resolution</td><td>建连时取得对端路径参数，例如目的 LID</td></tr>
+    <tr><td rowspan="2">2. 数据如何封装</td><td>MTU、Packet、Frame</td><td>如何将大消息划分为网络可以传输的数据包？</td><td>RDMA Path MTU、分包效率</td><td>端口 active_mtu 与 RC QP 的 path_mtu</td></tr>
+    <tr><td>UDP</td><td>如何提供轻量级传输层封装？</td><td>RoCEv2 UDP 封装、ECMP</td><td>读懂本地路由头 LRH 与传输头 BTH 即可</td></tr>
+    <tr><td>3. 如何保证传输正确</td><td>TCP、ACK、重传、滑动窗口</td><td>如何实现可靠、有序且高效的传输？</td><td>理解 RDMA RC 的可靠传输机制</td><td>同样学习 RC 的 PSN、确认和重试</td></tr>
+    <tr><td rowspan="2">4. 如何保证规模化性能</td><td>Flow Control</td><td>如何避免接收端资源耗尽？</td><td>RNR、PFC</td><td>逐跳的数据 VL credit；QP 层仍可能出现 RNR</td></tr>
+    <tr><td>Congestion Control</td><td>如何避免网络中的竞争与拥塞？</td><td>ECN、CNP、DCQCN</td><td>共享出口的竞争与反压；按需学习 IB 拥塞通知</td></tr>
+   </tbody>
+  </table>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 300" role="img" aria-label="跨子网通信路径">
+    <defs><marker id="arrMain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+    <rect x="10" y="12" width="170" height="152" rx="10" fill="#64748b" fill-opacity=".06" stroke="#64748b"/>
+    <rect x="580" y="12" width="170" height="152" rx="10" fill="#64748b" fill-opacity=".06" stroke="#64748b"/>
+    <g fill="currentColor" font-size="16" text-anchor="middle"><text x="95" y="36">Host A</text><text x="665" y="36">Host B</text></g>
+    <g font-size="14" text-anchor="middle" fill="currentColor">
+     <rect x="28" y="50" width="134" height="28" rx="5" fill="#64748b" fill-opacity=".15"/><text x="95" y="69">应用 / GPU</text>
+     <rect x="28" y="88" width="134" height="28" rx="5" fill="#0d9488" fill-opacity=".15"/><text x="95" y="107">协议处理</text>
+     <rect x="28" y="126" width="134" height="28" rx="5" fill="#2563eb" fill-opacity=".15"/><text x="95" y="145">NIC / 网卡</text>
+     <rect x="598" y="50" width="134" height="28" rx="5" fill="#64748b" fill-opacity=".15"/><text x="665" y="69">应用 / GPU</text>
+     <rect x="598" y="88" width="134" height="28" rx="5" fill="#0d9488" fill-opacity=".15"/><text x="665" y="107">协议处理</text>
+     <rect x="598" y="126" width="134" height="28" rx="5" fill="#2563eb" fill-opacity=".15"/><text x="665" y="145">NIC / 网卡</text>
+    </g>
+    <path d="M95 78V88M95 116V126M665 78V88M665 116V126" stroke="currentColor" opacity=".6"/>
+    <rect x="24" y="205" width="150" height="43" rx="7" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="99" y="232" fill="currentColor" text-anchor="middle" font-size="15">Switch A</text>
+    <rect x="305" y="205" width="150" height="43" rx="7" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="380" y="232" fill="currentColor" text-anchor="middle" font-size="15">Router</text>
+    <rect x="586" y="205" width="150" height="43" rx="7" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="661" y="232" fill="currentColor" text-anchor="middle" font-size="15">Switch B</text>
+    <path d="M95 164V205M665 164V205M174 226H305M455 226H586" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrMain)"/>
+    <text x="380" y="276" text-anchor="middle" fill="currentColor" font-size="14">IP：端到端寻址与路由</text>
+    <text x="380" y="294" text-anchor="middle" fill="currentColor" font-size="12">Transport：可靠性、流量控制与拥塞控制</text>
+   </svg>
+   <figcaption>上图展示 RoCEv2 所依赖的 IP 跨子网路径。各协议层分别解决不同范围内的传输问题；实际数据中心也可能由三层交换机承担路由功能。</figcaption>
+  </figure>
+
+  <h2 id="model">二、网络通信的基本模型</h2>
+  <h3>1. 网络到底在解决什么问题？</h3>
+  <p>假设有两台计算机 A 和 B，A 的内存中存在一段 1 MiB 的数据，现在希望将它发送给 B。从系统工程的角度看，这个需求可以拆解成几个问题：</p>
+  <ul>
+   <li><strong>物理传输：</strong>如何通过电信号或光信号传输二进制数据？</li>
+   <li><strong>寻址与转发：</strong>如何知道目标机器在哪里，以及经过哪些网络设备才能到达？</li>
+   <li><strong>封装与分包：</strong>如何组织这段数据，使网络设备能够识别和处理？</li>
+   <li><strong>可靠性：</strong>如果数据在传输过程中丢失、损坏或者乱序，如何处理？</li>
+   <li><strong>性能控制：</strong>如果发送速度超过接收能力，或者大量机器同时发送，如何协调网络资源？</li>
+  </ul>
+  <p>计算机网络采用分层设计，将这些问题交给不同层次的协议处理。</p>
+  <table>
+   <thead><tr><th>TCP/IP 分层</th><th>典型协议或技术</th><th>数据单位</th><th>核心职责</th></tr></thead>
+   <tbody>
+    <tr><td>应用层</td><td>HTTP、应用通信协议</td><td>Message</td><td>定义业务数据和通信语义</td></tr>
+    <tr><td>传输层 L4</td><td>TCP、UDP</td><td>Segment / Datagram</td><td>端到端传输、端口复用等</td></tr>
+    <tr><td>网络层 L3</td><td>IPv4、IPv6</td><td>Packet</td><td>IP 寻址与跨网络路由</td></tr>
+    <tr><td>数据链路层 L2</td><td>Ethernet</td><td>Frame</td><td>当前链路上的数据传输</td></tr>
+    <tr><td>物理层 L1</td><td>光纤、铜缆、PHY</td><td>Bit</td><td>传输物理信号</td></tr>
+   </tbody>
+  </table>
+  <p>其中 L2、L3、L4 是现阶段应该重点理解的部分。RDMA 并不直接等同于某一个传统 TCP/IP 层次，它提供自己的传输语义，并通过不同的底层网络技术实现。</p>
+
+  <h3>2. 什么叫协议封装？</h3>
+  <p>当一个应用程序通过 UDP 发送数据时，每一层都会在原始数据的基础上添加自己需要的控制信息，即 Header（协议头），Ethernet 还会添加 FCS（帧校验序列）。</p>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 340" role="img" aria-label="逐层协议封装示意图">
+    <g font-size="16" fill="currentColor" font-weight="600"><text x="10" y="23">应用层 Message</text><text x="10" y="83">传输层 UDP Datagram</text><text x="10" y="153">网络层 IP Packet</text><text x="10" y="223">数据链路层 Ethernet Frame</text></g>
+    <rect x="10" y="34" width="740" height="31" rx="4" fill="#64748b" fill-opacity=".16" stroke="#64748b"/><text x="380" y="55" text-anchor="middle" fill="currentColor" font-size="14">Payload</text>
+    <rect x="10" y="94" width="170" height="36" rx="4" fill="#d97706" fill-opacity=".17" stroke="#d97706"/><text x="95" y="117" text-anchor="middle" fill="currentColor" font-size="13">UDP Header</text><rect x="180" y="94" width="570" height="36" rx="4" fill="#64748b" fill-opacity=".16" stroke="#64748b"/><text x="465" y="117" text-anchor="middle" fill="currentColor" font-size="13">Payload</text>
+    <rect x="10" y="164" width="130" height="36" rx="4" fill="#0d9488" fill-opacity=".17" stroke="#0d9488"/><text x="75" y="187" text-anchor="middle" fill="currentColor" font-size="13">IP Header</text><rect x="140" y="164" width="170" height="36" rx="4" fill="#d97706" fill-opacity=".17" stroke="#d97706"/><text x="225" y="187" text-anchor="middle" fill="currentColor" font-size="13">UDP Header</text><rect x="310" y="164" width="440" height="36" rx="4" fill="#64748b" fill-opacity=".16" stroke="#64748b"/><text x="530" y="187" text-anchor="middle" fill="currentColor" font-size="13">Payload</text>
+    <rect x="10" y="234" width="125" height="42" rx="4" fill="#2563eb" fill-opacity=".17" stroke="#2563eb"/><text x="72" y="260" text-anchor="middle" fill="currentColor" font-size="12">Eth Header</text><rect x="135" y="234" width="130" height="42" rx="4" fill="#0d9488" fill-opacity=".17" stroke="#0d9488"/><text x="200" y="260" text-anchor="middle" fill="currentColor" font-size="12">IP Header</text><rect x="265" y="234" width="130" height="42" rx="4" fill="#d97706" fill-opacity=".17" stroke="#d97706"/><text x="330" y="260" text-anchor="middle" fill="currentColor" font-size="12">UDP Header</text><rect x="395" y="234" width="300" height="42" rx="4" fill="#64748b" fill-opacity=".16" stroke="#64748b"/><text x="545" y="260" text-anchor="middle" fill="currentColor" font-size="12">Payload</text><rect x="695" y="234" width="55" height="42" rx="4" fill="#2563eb" fill-opacity=".17" stroke="#2563eb"/><text x="722" y="260" text-anchor="middle" fill="currentColor" font-size="11">FCS</text>
+    <text x="380" y="315" text-anchor="middle" font-size="13" fill="currentColor">发送端逐层封装，接收端按照相反顺序解析</text>
+   </svg>
+   <figcaption>示意图不按实际字节比例绘制。网络设备根据它所需要处理的协议层解析相应 Header，而不必理解应用程序传输的数据究竟是 KV Cache、模型参数还是普通文本。</figcaption>
+  </figure>
+  <p>每一层添加的 Header 都是为了满足该层的功能需求：Ethernet Header 包含 MAC 地址，IP Header 包含 IP 地址，UDP Header 包含端口号。这也是为什么不同的上层应用可以复用同一套网络基础设施。</p>
+
+  <div class="callout"><strong>沿一次原生 IB Write 看三个目的地。</strong> 在同一 IB 子网内，交换机读取目的 LID（Local Identifier），把包转到目标主机的 HCA（Host Channel Adapter）端口；接收 HCA 根据目的 QP 号找到传输上下文，再按远端虚拟地址和 rkey 校验并定位已注册的目标内存。端口、队列和内存分别回答了“送到哪台设备、交给哪条连接、写到哪里”。</div>
+
+  <h2 id="ethernet">三、Ethernet：交换机如何根据 MAC 地址转发数据？</h2>
+  <h3>1. MAC 地址与 Ethernet Frame</h3>
+  <p>Ethernet（以太网）是一套广泛使用的数据链路层和物理层网络标准。它定义了网络设备如何组织、识别和传输 Ethernet Frame。</p>
+  <p>MAC（Media Access Control）地址通常是一个 48 bit 的地址，用于标识当前二层网络中的网络接口。例如，下面是一张典型的网卡及其网络配置：</p>
+  <pre><code>$ ip link show eth0
+
+2: eth0: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt;
+    mtu 1500
+    link/ether 00:11:22:33:44:01</code></pre>
+  <p>其中 <code>00:11:22:33:44:01</code> 就是 MAC 地址。一个不包含 VLAN Tag 的基本 Ethernet Frame 结构如下。</p>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 155" role="img" aria-label="Ethernet Frame 结构">
+    <g font-size="15" fill="currentColor" text-anchor="middle">
+     <rect x="8" y="28" width="145" height="57" rx="4" fill="#2563eb" fill-opacity=".15" stroke="#2563eb"/><text x="80" y="51">Dst MAC</text><text x="80" y="70" font-size="12">6 B</text>
+     <rect x="153" y="28" width="145" height="57" fill="#2563eb" fill-opacity=".15" stroke="#2563eb"/><text x="225" y="51">Src MAC</text><text x="225" y="70" font-size="12">6 B</text>
+     <rect x="298" y="28" width="115" height="57" fill="#0d9488" fill-opacity=".15" stroke="#0d9488"/><text x="355" y="51">EtherType</text><text x="355" y="70" font-size="12">2 B</text>
+     <rect x="413" y="28" width="285" height="57" fill="#64748b" fill-opacity=".15" stroke="#64748b"/><text x="555" y="51">Payload</text><text x="555" y="70" font-size="12">46–1500 B</text>
+     <rect x="698" y="28" width="54" height="57" rx="4" fill="#d97706" fill-opacity=".15" stroke="#d97706"/><text x="725" y="51" font-size="12">FCS</text><text x="725" y="70" font-size="11">4 B</text>
+    </g>
+    <path d="M8 100V111H413V100" stroke="currentColor" fill="none"/><text x="210" y="133" text-anchor="middle" font-size="13" fill="currentColor">Ethernet Header：14 B</text>
+   </svg>
+   <figcaption>标准 MTU 1500、无 VLAN Tag 的 Ethernet Frame，不含 Preamble、SFD 和帧间隔。</figcaption>
+  </figure>
+  <table><thead><tr><th>字段</th><th>功能</th></tr></thead><tbody>
+   <tr><td>Destination MAC</td><td>指明当前二层网络中的目标接口</td></tr>
+   <tr><td>Source MAC</td><td>指明发送该帧的网络接口</td></tr>
+   <tr><td>EtherType</td><td>指明 Payload 承载的协议，例如 IPv4 为 <code>0x0800</code>，ARP 为 <code>0x0806</code></td></tr>
+   <tr><td>Payload</td><td>实际承载的数据，例如 IP Packet</td></tr>
+   <tr><td>FCS</td><td>通过 CRC 检测传输过程中出现的数据错误</td></tr>
+  </tbody></table>
+
+  <h3>2. 为什么需要交换机？</h3>
+  <p>假设 A、B、C 三台机器连接到同一台 Ethernet Switch。交换机拥有多个物理端口，当 A 向 B 发送数据时，交换机需要判断这个 Ethernet Frame 应该从哪个端口发送出去。为此，交换机维护一张 MAC Address Table，也称 FDB（Forwarding Database），用于记录 MAC 地址与交换机端口之间的映射关系。</p>
+  <section class="interactive" id="switchDemo">
+   <h4>交互演示：交换机的 MAC 学习与转发</h4>
+   <div class="controls segmented" role="group" aria-label="交换机演示步骤">
+    <button data-phase="0" aria-pressed="true">初始状态</button><button data-phase="1" aria-pressed="false">首次发送</button><button data-phase="2" aria-pressed="false">B 回复</button><button data-phase="3" aria-pressed="false">再次发送</button>
+   </div>
+   <svg id="switchSvg" viewBox="0 0 700 270" role="img" aria-label="交换机 MAC 学习转发交互图">
+    <rect x="220" y="15" width="260" height="68" rx="9" fill="#64748b" fill-opacity=".09" stroke="#64748b"/><text x="350" y="40" text-anchor="middle" fill="currentColor" font-size="17">Ethernet Switch</text>
+    <g fill="currentColor" font-size="12" text-anchor="middle"><text x="265" y="67">P1</text><text x="350" y="67">P2</text><text x="435" y="67">P3</text></g>
+    <g stroke="#64748b" stroke-width="2" fill="none"><path d="M265 83V128H100V166M350 83V166M435 83V128H600V166"/></g>
+    <g><rect x="25" y="166" width="150" height="70" rx="7" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><rect x="275" y="166" width="150" height="70" rx="7" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><rect x="525" y="166" width="150" height="70" rx="7" fill="#64748b" fill-opacity=".08" stroke="#64748b"/>
+    <g fill="currentColor" text-anchor="middle"><text x="100" y="192">Host A</text><text x="100" y="215" font-size="13">MAC: AA</text><text x="350" y="192">Host B</text><text x="350" y="215" font-size="13">MAC: BB</text><text x="600" y="192">Host C</text><text x="600" y="215" font-size="13">MAC: CC</text></g></g>
+    <g id="switchFlow"></g>
+   </svg>
+   <p id="switchExplain" class="callout" aria-live="polite">三台机器已经连接，但交换机还不知道各 MAC 地址对应哪个端口。</p>
+   <strong>MAC Address Table / FDB</strong>
+   <table><thead><tr><th>MAC 地址</th><th>交换机端口</th></tr></thead><tbody id="switchTable"><tr><td colspan="2" class="note">空表，尚未学习任何地址</td></tr></tbody></table>
+   <div class="control-row"><span id="switchStep" class="note">步骤 1 / 4</span><button id="switchNext">下一步 →</button></div>
+  </section>
+  <p>交换机的基本工作逻辑可以归纳为两个操作：<strong>根据源 MAC 地址学习（Learning），根据目标 MAC 地址转发（Forwarding）。</strong></p>
+  <p>如果目标 MAC 地址未知，交换机通常在对应 VLAN 内进行 Unknown Unicast Flooding；如果已知，则转发到对应端口。FDB 中动态学习的记录还会随时间老化，以适应网络拓扑变化。这里不需要深入学习 STP、复杂 VLAN 配置、交换机管理协议等内容，现阶段理解上述机制即可。</p>
+
+  <h3>3. 交换机与性能有什么关系？</h3>
+  <p>交换机除了根据 MAC 地址转发数据，还承担数据包缓存、端口调度等功能。在数据中心中，交换机性能直接决定多节点通信的可扩展性。</p>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 270" role="img" aria-label="多对一流量导致交换机出口拥塞">
+    <g fill="currentColor" font-size="15" text-anchor="middle"><rect x="12" y="12" width="140" height="48" rx="6" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="82" y="42">Host A</text><rect x="12" y="100" width="140" height="48" rx="6" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="82" y="130">Host B</text><rect x="12" y="188" width="140" height="48" rx="6" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="82" y="218">Host C</text><rect x="280" y="50" width="205" height="155" rx="9" fill="#64748b" fill-opacity=".07" stroke="#64748b"/><text x="382" y="78">Switch</text><rect x="605" y="104" width="140" height="48" rx="6" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="675" y="134">Host D</text></g>
+    <g stroke="#64748b" stroke-width="2" fill="none"><path d="M152 36L280 100M152 124H280M152 212L280 160M485 126H605"/></g>
+    <g fill="#d97706"><rect x="316" y="103" width="20" height="40" rx="3"/><rect x="343" y="103" width="20" height="40" rx="3"/><rect x="370" y="103" width="20" height="40" rx="3"/><rect x="397" y="103" width="20" height="40" rx="3"/><rect x="424" y="103" width="20" height="40" rx="3"/></g>
+    <text x="382" y="174" text-anchor="middle" font-size="13" fill="#d97706">Egress Queue</text><text x="548" y="91" text-anchor="middle" font-size="13" fill="currentColor">200 Gb/s</text><text x="382" y="253" text-anchor="middle" font-size="13" fill="#dc2626">600 Gb/s Offered Load → 200 Gb/s Egress</text>
+   </svg>
+   <figcaption>典型的 Incast 多对一通信场景，也是 MoE、分布式存储等系统需要关注的问题。</figcaption>
+  </figure>
+  <p>即使每台机器单独测试 RDMA 时都能够跑满 200 Gb/s 的网卡，当三台机器同时向一台机器发送数据时，目标方向的出口链路依然只有 200 Gb/s 的传输能力。这就引出了后面要学习的 Queueing、Flow Control 和 Congestion Control。</p>
+
+  <div class="callout"><strong>原生 IB 的交换机怎样知道出口？</strong> 子网管理器（Subnet Manager，SM）发现拓扑、分配 LID 并配置交换机的转发表。在常见的单播转发路径中，交换机用包内的目的 LID 查找出口。上面的 MAC 学习演示帮助理解查表转发；在 IB 实验里，即使两台主机直连，也需要一个活动的 SM 完成子网初始化。</div>
+
+  <h2 id="ip">四、IP：两台机器跨子网时，数据如何到达目标？</h2>
+  <h3>1. 为什么有 MAC 地址还需要 IP 地址？</h3>
+  <p>MAC 地址通常是一个平坦的地址空间，地址本身不提供网络拓扑和路由层次信息。假设互联网只依赖 MAC 地址转发，那么网络中的设备就很难通过地址聚合的方式高效维护全球范围的转发信息。</p>
+  <p>IP 地址通过网络前缀建立了层次化的逻辑寻址结构，使路由器能够以网段为单位建立路由表，而不必保存每个终端的 MAC 地址。</p>
+  <table><thead><tr><th>主机</th><th>IP 地址</th><th>MAC 地址</th><th>所属子网</th></tr></thead><tbody>
+   <tr><td>Host A</td><td>192.168.1.10/24</td><td>AA</td><td>192.168.1.0/24</td></tr>
+   <tr><td>Host B</td><td>192.168.1.20/24</td><td>BB</td><td>192.168.1.0/24</td></tr>
+   <tr><td>Host C</td><td>192.168.2.10/24</td><td>CC</td><td>192.168.2.0/24</td></tr>
+  </tbody></table>
+  <p><code>/24</code> 表示 IPv4 地址的前 24 bit 是网络前缀，对应子网掩码 <code>255.255.255.0</code>。A 和 B 在同一子网，可以直接进行二层通信；A 和 C 位于不同子网，通常需要经过具有三层路由功能的设备。</p>
+
+  <h3>2. 同子网和跨子网通信的区别</h3>
+  <section class="interactive" id="ipDemo">
+   <div class="controls segmented"><button data-ip="local" aria-pressed="false">同子网通信</button><button data-ip="cross" aria-pressed="true">跨子网通信</button></div>
+   <svg viewBox="0 0 760 350" role="img" aria-label="同子网和跨子网通信图">
+    <rect x="5" y="8" width="350" height="285" rx="9" fill="#2563eb" fill-opacity=".035" stroke="#2563eb" stroke-dasharray="6 4"/><rect x="405" y="8" width="350" height="285" rx="9" fill="#d97706" fill-opacity=".035" stroke="#d97706" stroke-dasharray="6 4"/>
+    <text x="180" y="31" text-anchor="middle" fill="currentColor" font-size="15">192.168.1.0/24</text><text x="580" y="31" text-anchor="middle" fill="currentColor" font-size="15">192.168.2.0/24</text>
+    <g fill="#64748b" fill-opacity=".08" stroke="#64748b"><rect x="20" y="48" width="140" height="58" rx="5"/><rect x="20" y="211" width="140" height="58" rx="5"/><rect x="600" y="48" width="140" height="58" rx="5"/><rect x="130" y="135" width="140" height="42" rx="5"/><rect x="490" y="135" width="140" height="42" rx="5"/></g>
+    <g fill="currentColor" text-anchor="middle"><text x="90" y="69">Host A</text><text x="90" y="88" font-size="12">192.168.1.10 / AA</text><text x="90" y="232">Host B</text><text x="90" y="251" font-size="12">192.168.1.20 / BB</text><text x="670" y="69">Host C</text><text x="670" y="88" font-size="12">192.168.2.10 / CC</text><text x="200" y="161">Switch A</text><text x="560" y="161">Switch B</text></g>
+    <rect x="310" y="127" width="140" height="58" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="380" y="151" text-anchor="middle" fill="currentColor">Router</text><text x="380" y="169" text-anchor="middle" fill="currentColor" font-size="12">R1 | R2</text>
+    <g id="ipLocalPath" fill="none" stroke="#0d9488" stroke-width="4" stroke-linecap="round"><path d="M90 106V135H130M90 177V211"/></g>
+    <g id="ipCrossPath" fill="none" stroke="#0d9488" stroke-width="4" stroke-linecap="round"><path d="M90 106V135H130M270 156H310M450 156H490M630 156V135H670V106"/></g>
+   </svg>
+   <p id="ipExplain" class="callout">跨子网时，A 将帧交给默认网关。路由器根据目标 IP 转发，IP 源、目的地址通常保持不变，而每一跳的 Ethernet MAC 地址会改变。</p>
+   <table><thead><tr><th>Header 字段</th><th>发送端</th><th id="ipForwardHead">路由器转发后</th></tr></thead><tbody id="ipFields"></tbody></table>
+   <p class="caption">假设没有 NAT、隧道等地址转换机制。路由器转发时还会递减 IP TTL，并更新相应的协议字段。</p>
+  </section>
+  <p>这里最重要的区别是：<strong>IP 地址描述端到端通信的源和目的地，MAC 地址描述当前二层链路上帧的源和目的地。</strong></p>
+  <p>当数据经过路由器时，路由器解析 IP Header，根据目标 IP 查找路由表，选择下一跳及出口接口，再构造对应的 Ethernet Header。</p>
+
+  <h3>3. Linux 如何决定下一跳？</h3>
+  <p>Linux 内核维护路由表（Routing Table）。可以通过以下命令查看：</p>
+  <pre><code>ip route</code></pre>
+  <pre><code>default via 192.168.1.1 dev eth0
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.10</code></pre>
+  <table><thead><tr><th>路由</th><th>含义</th></tr></thead><tbody>
+   <tr><td><code>192.168.1.0/24 dev eth0</code></td><td>该子网直接连接在 eth0 接口上，可以直接向目标发送</td></tr>
+   <tr><td><code>default via 192.168.1.1 dev eth0</code></td><td>没有匹配到更具体的路由时，通过网关 192.168.1.1 发送</td></tr>
+  </tbody></table>
+  <p>路由选择的核心规则之一是 Longest Prefix Match（最长前缀匹配），即优先选择匹配网络前缀更长、更具体的路由。</p>
+  <p>如果想直接查看某个目标 IP 会采用什么路由，不需要手动分析整个路由表，可以执行：</p>
+  <pre><code>ip route get 192.168.1.20
+ip route get 192.168.2.10</code></pre>
+  <pre><code>192.168.1.20 dev eth0 src 192.168.1.10
+192.168.2.10 via 192.168.1.1 dev eth0 src 192.168.1.10</code></pre>
+  <p>到这里，我们已经知道应该通过哪张网卡、向哪个下一跳 IP 发送数据。但是 Ethernet Frame 需要的是 MAC 地址，因此还需要 ARP。</p>
+
+  <div class="callout"><strong>原生 IB 的子网边界在哪里？</strong> 两端处于同一 IB 子网时，交换机按目的 LID 转发，路径可以经过多台交换机。跨 IB 子网时才需要进一步学习全局标识符 GID、全局路由头 GRH 和 IB Router。Linux 的 IP 路由表描述 IP 流量的下一跳；排查同子网原生 RC 数据路径时，先核对 HCA 端口及其 LID。</div>
+
+  <h2 id="arp">五、ARP：如何获得下一跳的 MAC 地址？</h2>
+  <p>ARP（Address Resolution Protocol）用于在 IPv4 二层网络中解析 IP 地址对应的 MAC 地址。</p>
+  <p>假设 Host A 想向同一子网的 Host B 发送数据，知道 B 的 IP 地址是 <code>192.168.1.20</code>，却不知道它的 MAC 地址。此时 A 会发出 ARP Request，询问当前二层网络中哪一个接口拥有这个 IP 地址。</p>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 365" role="img" aria-label="ARP 请求与应答流程">
+    <g fill="#64748b" fill-opacity=".08" stroke="#64748b"><rect x="20" y="10" width="130" height="42" rx="6"/><rect x="315" y="10" width="130" height="42" rx="6"/><rect x="610" y="10" width="130" height="42" rx="6"/></g>
+    <g fill="currentColor" font-size="15" text-anchor="middle"><text x="85" y="37">Host A</text><text x="380" y="37">Host B</text><text x="675" y="37">Host C</text></g>
+    <g stroke="#64748b" stroke-dasharray="5 5"><path d="M85 52V340M380 52V340M675 52V340"/></g>
+    <text x="380" y="83" text-anchor="middle" fill="#d97706" font-size="16">① ARP Request（广播）</text>
+    <path d="M85 105H675" stroke="#d97706" stroke-width="2.5"/><path d="M85 105H380M85 105H675" stroke="#d97706" stroke-width="2.5"/>
+    <rect x="150" y="119" width="460" height="40" rx="5" fill="#d97706" fill-opacity=".1"/><text x="380" y="144" text-anchor="middle" fill="currentColor" font-size="14">Who has 192.168.1.20?</text>
+    <text x="230" y="195" text-anchor="middle" fill="#0d9488" font-size="16">② ARP Reply</text><path d="M380 211H85" stroke="#0d9488" stroke-width="2.5"/><path d="M380 211H85" stroke="#0d9488" stroke-width="2.5"/>
+    <text x="230" y="231" text-anchor="middle" fill="currentColor" font-size="13">My MAC is BB</text>
+    <rect x="20" y="252" width="260" height="48" rx="5" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="150" y="272" text-anchor="middle" fill="currentColor" font-size="13">③ 更新 ARP Cache</text><text x="150" y="290" text-anchor="middle" fill="currentColor" font-size="12">192.168.1.20 → BB</text>
+    <path d="M85 300V330H380" stroke="#0d9488" stroke-width="2.5"/><text x="235" y="324" text-anchor="middle" fill="#0d9488" font-size="13">④ Ethernet Frame：Dst MAC = BB</text>
+   </svg>
+   <figcaption>ARP 广播帧的目标 MAC 为 ff:ff:ff:ff:ff:ff。目标主机通常通过单播 ARP Reply 返回自己的 MAC 地址。</figcaption>
+  </figure>
+  <p>需要特别注意的是，<strong>ARP 解析的是下一跳 IP 地址，而不一定是最终目的 IP 地址。</strong>如果 A 要访问跨子网的 C，那么 A 会查询网关的 MAC 地址，将数据交给网关处理，而不会直接向当前网络查询 C 的 MAC 地址。</p>
+  <p>另外，需要区分网络中三种非常重要的表：</p>
+  <table><thead><tr><th>数据结构</th><th>维护者</th><th>映射关系</th><th>解决的问题</th></tr></thead><tbody>
+   <tr><td>Routing Table</td><td>主机、路由器</td><td>IP 前缀 → 下一跳、出口接口</td><td>数据应该往哪个方向发送</td></tr>
+   <tr><td>ARP / Neighbor Table</td><td>主机、路由器</td><td>下一跳 IP → MAC</td><td>Ethernet Frame 的目标 MAC 是什么</td></tr>
+   <tr><td>FDB / MAC Table</td><td>二层交换机</td><td>MAC → 交换机端口</td><td>Ethernet Frame 从哪个端口转发</td></tr>
+  </tbody></table>
+  <p>在普通 Linux 主机上，可以通过 <code>ip neigh</code> 查看 Neighbor Table：</p>
+  <pre><code>ip neigh show
+
+192.168.1.20 dev eth0 lladdr 00:11:22:33:44:02 REACHABLE
+192.168.1.1  dev eth0 lladdr 00:11:22:33:44:ff STALE</code></pre>
+  <p>其中 <code>REACHABLE</code> 表示近期确认邻居可达，<code>STALE</code> 表示缓存仍然存在，但其可达性需要在后续使用过程中重新确认。</p>
+
+  <div class="callout"><strong>建连时，目的 LID 从哪里来？</strong> 假设两个进程手工建立 RC QP，各自查询本地端口的 LID，再经控制连接交换 LID、QP 号和初始 PSN。随后各自把对端 LID 写入地址向量的 <code>ah_attr.dlid</code>，把对端 QP 号写入 <code>dest_qp_num</code>，将 QP 转为 RTR（Ready to Receive）。控制连接可以走管理网 TCP；ARP 可能参与这条 IP 连接，后续原生 IB Write 则沿已配置的 QP 路径传输。</div>
+
+  <h2 id="mtu">六、MTU：为什么消息需要分包？MTU 如何影响性能？</h2>
+  <h3>1. Message、Packet 和 Frame 的区别</h3>
+  <p>应用程序一次可能需要发送数 MiB 甚至数 GiB 的数据，而 Ethernet 网络对单个帧的大小存在限制，因此大消息通常需要在传输层或相应的 RDMA 传输协议中被拆分成多个 Packet，再封装为多个 Ethernet Frame。</p>
+  <p>MTU（Maximum Transmission Unit）描述网络接口能够承载的最大传输单元大小。在常见的 Ethernet IP 网络中，MTU 1500 表示一个 Ethernet Frame 通常最多承载 1500 字节的 IP Packet，其中包含 IP Header。</p>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 190" role="img" aria-label="MTU 1500 下的 Ethernet Frame">
+    <text x="380" y="19" text-anchor="middle" font-size="14" fill="#0d9488">IP MTU = 1500 B</text><path d="M105 26V36H655V26" stroke="#0d9488" fill="none"/>
+    <g text-anchor="middle" fill="currentColor" font-size="13">
+     <rect x="8" y="48" width="95" height="60" rx="4" fill="#2563eb" fill-opacity=".15" stroke="#2563eb"/><text x="55" y="72">Eth</text><text x="55" y="91" font-size="11">14 B</text>
+     <rect x="103" y="48" width="95" height="60" fill="#0d9488" fill-opacity=".15" stroke="#0d9488"/><text x="150" y="72">IP</text><text x="150" y="91" font-size="11">20 B</text>
+     <rect x="198" y="48" width="95" height="60" fill="#d97706" fill-opacity=".15" stroke="#d97706"/><text x="245" y="72">UDP</text><text x="245" y="91" font-size="11">8 B</text>
+     <rect x="293" y="48" width="372" height="60" fill="#64748b" fill-opacity=".15" stroke="#64748b"/><text x="479" y="72">UDP Payload</text><text x="479" y="91" font-size="11">1472 B</text>
+     <rect x="665" y="48" width="87" height="60" rx="4" fill="#2563eb" fill-opacity=".15" stroke="#2563eb"/><text x="708" y="72">FCS</text><text x="708" y="91" font-size="11">4 B</text>
+    </g>
+    <path d="M8 125V136H752V125" stroke="currentColor" fill="none"/><text x="380" y="158" text-anchor="middle" font-size="14" fill="currentColor">Ethernet Frame = 1518 B</text><text x="380" y="179" text-anchor="middle" font-size="12" fill="currentColor">不含 Preamble、SFD、IFG、VLAN</text>
+   </svg>
+  </figure>
+  <p>但需要区分，普通 UDP 本身不会将大应用消息自动拆分成多个独立的 UDP Datagram。过大的 Datagram 可能触发 IP 分片，或者因路径 MTU 等限制而发送失败。TCP 和 RDMA 则具备各自的分段或分包机制。</p>
+  <h3>2. MTU 如何影响网络性能？</h3>
+  <p>MTU 越小，传输相同数量的数据所需的数据包越多，从而增加 Header 开销、NIC Packet Processing 开销和交换机每包处理压力。</p>
+  <section class="interactive" id="mtuCalc">
+   <h4>交互计算：MTU 与传输效率</h4>
+   <p class="note">假设应用主动进行 UDP 分包，IPv4 Header 20 B、UDP Header 8 B、Ethernet Header/FCS 18 B、Preamble/SFD/IFG 共 20 B。</p>
+   <div class="control-row"><label>Ethernet IP MTU</label><div class="segmented"><button data-mtu="1500" aria-pressed="true">1500 B</button><button data-mtu="4200" aria-pressed="false">4200 B</button><button data-mtu="9000" aria-pressed="false">9000 B</button></div></div>
+   <div class="control-row"><label for="msgSize">消息大小</label><strong><span id="msgVal">1</span> MiB</strong></div><input id="msgSize" type="range" min="1" max="64" value="1">
+   <div class="control-row"><label>链路速率</label><div class="segmented"><button data-rate="100" aria-pressed="false">100G</button><button data-rate="200" aria-pressed="true">200G</button><button data-rate="400" aria-pressed="false">400G</button></div></div>
+   <div class="metric-grid">
+    <div class="metric"><small>每包最大有效载荷</small><strong id="payloadVal">1,472 B</strong></div>
+    <div class="metric"><small>数据包数量</small><strong id="packetVal">713</strong></div>
+    <div class="metric"><small>有效载荷效率</small><strong id="effVal">95.70%</strong></div>
+    <div class="metric"><small>理论串行化时间</small><strong id="serialVal">43.83 µs</strong></div>
+   </div>
+   <div class="progress"><span id="effBar" style="width:95%"></span></div>
+   <div class="legend"><span><i class="dot" style="background:#0d9488"></i>有效载荷</span><span><i class="dot" style="background:#d97706"></i>协议及帧间开销</span></div>
+   <p class="caption">这是普通 UDP 的简化理论模型，不包含 RDMA Header、排队、传播、PCIe、NIC 内部处理、重传及物理层编码等额外开销。</p>
+  </section>
+  <p>更大的 MTU 并非在所有场景下都更好。大帧具有更长的单帧串行化时间，可能影响其他小消息的排队延迟，同时还要求整个传输路径能够支持相应的帧大小。</p>
+  <h3>3. RDMA MTU 和 Ethernet MTU 的区别</h3>
+  <p>这是以后进行 RDMA 性能测试时必须理解的概念。</p>
+  <table><thead><tr><th>属性</th><th>Ethernet IP MTU</th><th>RDMA Path MTU</th></tr></thead><tbody>
+   <tr><td>所属层次</td><td>网络接口/IP 传输</td><td>RDMA Transport</td></tr>
+   <tr><td>常见值</td><td>1500、9000 B</td><td>256、512、1024、2048、4096 B</td></tr>
+   <tr><td>控制对象</td><td>网络接口可承载的 IP Packet 大小</td><td>RDMA 传输协议的分包数据大小上限</td></tr>
+   <tr><td>查看方式</td><td><code>ip link show</code></td><td><code>ibv_devinfo</code></td></tr>
+   <tr><td>配置影响</td><td>网络接口和路径可承载的帧</td><td>QP 通信使用的分包大小</td></tr>
+  </tbody></table>
+  <p>RoCEv2 需要在 RDMA Transport 数据之外额外封装 Ethernet、IP、UDP 等协议字段，因此 Ethernet MTU 必须为这些封装开销预留空间，不能直接认为 Ethernet MTU 4096 就足以完整承载 RDMA Path MTU 4096。</p>
+
+  <div class="callout"><strong>在 IB 上怎样理解 Path MTU？</strong> 用 <code>ibv_devinfo</code> 查看端口当前启用的 <code>active_mtu</code>。配置 RC QP 时，<code>path_mtu</code> 应适合两端之间的整条路径；只看本地端口支持的最大值不足以选定它。例如一笔 64 KiB Write 使用 4096 B Path MTU，需要 16 个数据包，应用仍可只提交一个工作请求。上方计算器中的 Ethernet 帧开销只适用于其示例。</div>
+
+  <h2 id="udp">七、UDP：为什么 RoCEv2 可以在 UDP/IP 之上实现 RDMA？</h2>
+  <p>UDP（User Datagram Protocol）是一个非常简单的传输层协议，它主要提供端口寻址、Datagram 边界、长度信息和校验机制。UDP Header 只有 8 字节。</p>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 130" role="img" aria-label="UDP Header">
+    <g fill="currentColor" font-size="13"><text x="10" y="15">0</text><text x="380" y="15" text-anchor="middle">16</text><text x="750" y="15" text-anchor="end">31</text></g>
+    <g text-anchor="middle" fill="currentColor" font-size="15">
+     <rect x="8" y="28" width="372" height="38" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="194" y="52">Source Port · 16 bit</text>
+     <rect x="380" y="28" width="372" height="38" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="566" y="52">Destination Port · 16 bit</text>
+     <rect x="8" y="66" width="372" height="38" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="194" y="90">Length · 16 bit</text>
+     <rect x="380" y="66" width="372" height="38" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="566" y="90">Checksum · 16 bit</text>
+    </g>
+   </svg>
+  </figure>
+  <p>UDP 不保证数据一定到达、不保证到达顺序、不提供自动重传，也不内置 TCP 式的流量控制和拥塞控制。但这并不意味着使用 UDP 封装的上层协议不能实现可靠传输。上层协议完全可以根据自身的需求实现这些机制，RoCEv2 就是如此。</p>
+  <h3>RoCEv1、RoCEv2 和 TCP/IP 的协议结构</h3>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 335" role="img" aria-label="TCP/IP、RoCEv1、RoCEv2 协议栈对比">
+    <g font-size="17" fill="currentColor" font-weight="600" text-anchor="middle"><text x="125" y="24">TCP/IP</text><text x="380" y="24">RoCEv1</text><text x="635" y="24">RoCEv2</text></g>
+    <g font-size="14" text-anchor="middle" fill="currentColor">
+     <g><rect x="25" y="39" width="200" height="45" rx="4" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="125" y="67">Application</text><rect x="25" y="88" width="200" height="45" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="125" y="116">TCP</text><rect x="25" y="137" width="200" height="45" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="125" y="165">IP</text><rect x="25" y="186" width="200" height="45" rx="4" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="125" y="214">Ethernet</text><rect x="25" y="235" width="200" height="45" rx="4" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="125" y="263">Physical</text></g>
+     <g><rect x="280" y="39" width="200" height="45" rx="4" fill="#9333ea" fill-opacity=".12" stroke="#9333ea"/><text x="380" y="67">RDMA Transport</text><rect x="280" y="88" width="200" height="45" rx="4" fill="#9333ea" fill-opacity=".12" stroke="#9333ea"/><text x="380" y="116">IB GRH</text><rect x="280" y="137" width="200" height="45" rx="4" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="380" y="165">Ethernet</text><rect x="280" y="186" width="200" height="45" rx="4" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="380" y="214">Physical</text></g>
+     <g><rect x="535" y="39" width="200" height="45" rx="4" fill="#9333ea" fill-opacity=".12" stroke="#9333ea"/><text x="635" y="67">RDMA Transport</text><rect x="535" y="88" width="200" height="45" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="635" y="116">UDP</text><rect x="535" y="137" width="200" height="45" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="635" y="165">IP</text><rect x="535" y="186" width="200" height="45" rx="4" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="635" y="214">Ethernet</text><rect x="535" y="235" width="200" height="45" rx="4" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="635" y="263">Physical</text></g>
+    </g>
+    <text x="380" y="315" text-anchor="middle" font-size="12" fill="currentColor">简化的线上协议封装结构</text>
+   </svg>
+   <figcaption>RoCEv2 使用 IP/UDP 代替 RoCEv1 的 GRH 封装，并保留 InfiniBand RDMA Transport 语义。</figcaption>
+  </figure>
+  <p>RoCEv2 选择 UDP/IP 封装，主要有三个方面的意义：</p>
+  <ul>
+   <li>IP 提供跨子网、跨三层网络的路由能力。</li>
+   <li>UDP 端口可以被交换机用于 ECMP（Equal-Cost Multi-Path）流量哈希，实现多路径负载分布。</li>
+   <li>RDMA Transport 可以自行定义 QP、Packet Sequence Number（PSN）、ACK、重传以及 RDMA READ/WRITE 等通信语义，并由支持 RDMA 的 NIC 执行相应协议处理。</li>
+  </ul>
+  <p>RoCEv2 使用的 UDP 目标端口是 <code>4791</code>。对于 RC（Reliable Connected）类型的 QP，可靠性由 RDMA Transport 实现，而不是由 UDP 实现。</p>
+  <p>因此，RoCEv2 数据包虽然在网络中表现为 UDP/IP 数据包，但它通常不会经过普通应用程序的 UDP Socket 收发路径，而由 RDMA NIC 的硬件传输引擎处理。</p>
+
+  <div class="callout"><strong>把第一个 Write 数据包放到 IB 链路上。</strong> 在常见的同子网路径上，本地路由头 LRH 携带目的 LID，基本传输头 BTH 携带操作码、目的 QP 号和 PSN，Write 的首包或唯一包还携带远端地址、rkey 和长度（RETH）。因此，换成原生 IB 后可以跳过 UDP 端口 4791，继续追踪相同的 RC Write 如何分包、被确认并完成。</div>
+
+  <h2 id="tcp">八、TCP：如何实现可靠、高效的传输？</h2>
+  <p>学习 TCP 的目的，是理解可靠传输协议背后的设计需求，这些知识可以迁移到 RDMA RC Transport 上。</p>
+  <table><thead><tr><th>TCP 机制</th><th>所解决的问题</th></tr></thead><tbody>
+   <tr><td>Sequence Number</td><td>如何标识数据位置，检测乱序、重复和缺失</td></tr>
+   <tr><td>ACK</td><td>如何确认哪些数据已经被接收</td></tr>
+   <tr><td>Retransmission</td><td>数据丢失后如何恢复</td></tr>
+   <tr><td>Sliding Window</td><td>如何允许多个数据段同时处于传输过程中</td></tr>
+   <tr><td>Receive Window</td><td>如何避免发送的数据超过接收端缓冲能力</td></tr>
+   <tr><td>Congestion Window</td><td>如何限制网络中的在途数据，缓解拥塞</td></tr>
+   <tr><td>Checksum</td><td>如何检测数据传输错误</td></tr>
+  </tbody></table>
+  <h3>1. 为什么需要 ACK 和重传？</h3>
+  <p>如果发送端连续发送四个数据段，但第三个数据段丢失，那么接收端必须能够识别出数据缺失，发送端也必须知道哪些数据需要重新发送。</p>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 360" role="img" aria-label="TCP ACK 与重传时序图">
+    <defs><marker id="tcpArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#0d9488"/></marker><marker id="tcpAck" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#2563eb"/></marker></defs>
+    <text x="100" y="22" fill="currentColor" font-size="15" text-anchor="middle">Sender</text><text x="660" y="22" fill="currentColor" font-size="15" text-anchor="middle">Receiver</text><path d="M100 32V345M660 32V345" stroke="#64748b" stroke-dasharray="5 5"/>
+    <g fill="none" stroke="#0d9488" stroke-width="2" marker-end="url(#tcpArrow)">
+     <path d="M100 53L660 82"/><path d="M100 98L660 127"/><path d="M100 212L660 241"/><path d="M100 288L660 317"/>
+    </g>
+    <g fill="currentColor" font-size="13" text-anchor="middle"><text x="380" y="52">Seq 0–999</text><text x="380" y="97">Seq 1000–1999</text><text x="380" y="211">Seq 3000–3999</text><text x="380" y="287">Retransmit Seq 2000–2999</text></g>
+    <g fill="none" stroke="#2563eb" stroke-width="1.8" marker-end="url(#tcpAck)"><path d="M660 92L100 119"/><path d="M660 137L100 164"/><path d="M660 250L100 277"/><path d="M660 326L100 353"/></g>
+    <g fill="#2563eb" font-size="12" text-anchor="middle"><text x="380" y="113">ACK 1000</text><text x="380" y="158">ACK 2000</text><text x="380" y="271">ACK 2000（仍缺失）</text></g>
+    <path d="M260 174L500 187" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/><path d="M374 172L388 188M388 172L374 188" stroke="#dc2626" stroke-width="3"/><text x="510" y="184" fill="#dc2626" font-size="13">Seq 2000–2999 丢失</text>
+    <text x="110" y="260" fill="#d97706" font-size="12">触发重传</text>
+   </svg>
+   <figcaption>简化的 TCP 累积 ACK 示例。ACK 2000 表示下一个期望接收的字节位置为 2000；实际重传可能由超时或丢包检测机制触发。</figcaption>
+  </figure>
+  <p>TCP 使用字节序号，而 RDMA RC 使用 Packet Sequence Number。两者的具体状态机和 ACK 机制存在差异，但序号、确认、重传所解决的基本问题相似。</p>
+  <h3>2. 为什么需要滑动窗口？</h3>
+  <p>假设发送端每发送一个 Packet，就必须等待接收端返回 ACK 才能继续发送。那么即使网络具有很高的带宽，发送端也会花费大量时间等待确认。滑动窗口允许发送端在没有收到前面所有 ACK 的情况下，连续发送多个数据段，从而充分利用链路带宽。</p>
+  <section class="interactive" id="windowDemo">
+   <h4>交互演示：滑动窗口工作原理</h4>
+   <svg id="windowSvg" viewBox="0 0 760 150" role="img" aria-label="滑动窗口示意图"></svg>
+   <div class="legend"><span><i class="dot" style="background:#0d9488"></i>已确认</span><span><i class="dot" style="background:#2563eb"></i>窗口内允许发送</span><span><i class="dot" style="background:#64748b"></i>暂不可发送</span></div>
+   <div class="control-row"><label for="winSize">窗口大小</label><strong><span id="winVal">4</span> 个数据段</strong></div><input id="winSize" type="range" min="1" max="6" value="4">
+   <div class="control-row"><button id="winReset">重置</button><button id="winAdvance">收到下一个 ACK</button></div>
+   <p class="caption">使用等长数据段作为示意，真实 TCP 的窗口和确认序号以字节为单位。</p>
+  </section>
+  <p>这引出了网络性能分析中一个非常重要的概念：BDP（Bandwidth-Delay Product，带宽时延积）。</p>
+  <div class="callout"><strong>BDP = Bandwidth × RTT</strong><br>BDP 表示在给定往返时延下，为了充分利用链路带宽，需要允许多少尚未确认的数据处于传输过程中。</div>
+  <section class="interactive" id="bdpCalc">
+   <h4>交互计算：BDP 与窗口大小性能模型</h4>
+   <div class="control-row"><label>链路带宽</label><div class="segmented"><button data-bw="100">100G</button><button data-bw="200" aria-pressed="true">200G</button><button data-bw="400">400G</button></div></div>
+   <div class="control-row"><label for="rtt">RTT 往返时延</label><strong><span id="rttVal">10</span> µs</strong></div><input id="rtt" type="range" min="2" max="100" step="2" value="10">
+   <div class="control-row"><label for="wnd">有效发送窗口</label><strong><span id="wndVal">64</span> KiB</strong></div><input id="wnd" type="range" min="16" max="4096" step="16" value="64">
+   <div class="metric-grid"><div class="metric"><small>带宽时延积 BDP</small><strong id="bdpVal">244.1 KiB</strong></div><div class="metric"><small>窗口限制下的吞吐上界</small><strong id="throughputVal">52.4 Gb/s</strong></div></div>
+   <div class="progress"><span id="bdpBar"></span></div><p id="bdpUtil" class="caption">理论链路利用率：26.2%，忽略其他协议开销。</p>
+  </section>
+  <p>对于 200 Gb/s RDMA 网卡，假设 RTT 为 10 µs，那么 BDP 为 250,000 B，约 244 KiB。这意味着如果可靠传输协议允许的在途数据量过小，即使物理链路具备 200 Gb/s 的能力，也可能无法充分发挥性能。</p>
+  <p>这与 RDMA Benchmark 中的 Outstanding Requests、TX Depth、RDMA Read Depth 等参数有直接的分析联系，但这些参数与 TCP Window 并不完全等价。</p>
+
+  <div class="callout"><strong>把可靠性落实到 RC QP。</strong> 两种网络的 RC 都用包序号 PSN 跟踪传输进度，依靠确认和重试恢复可重试的传输错误。同一笔多包 Write 中，PSN 随包推进。程序为一个请求设置 signaled 后，发送端从 CQ 取到的是该工作请求的完成记录；应用无需逐包读取 ACK。这个结论针对 RC，不能推广到 UD（Unreliable Datagram）。</div>
+
+  <h2 id="flow">九、Flow Control：如何避免接收端被发送端压垮？</h2>
+  <p>流量控制解决的是发送方和接收方处理能力不匹配的问题。例如发送端可以持续以 200 Gb/s 发送，而接收端只能以 100 Gb/s 的速度处理数据。如果发送行为不受限制，接收端的缓冲区最终就会被填满。</p>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 240" role="img" aria-label="接收端流量控制">
+    <defs><marker id="flowArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+    <rect x="10" y="72" width="145" height="70" rx="7" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="82" y="112" text-anchor="middle" fill="currentColor" font-size="16">Sender</text>
+    <rect x="430" y="40" width="310" height="140" rx="8" fill="#64748b" fill-opacity=".05" stroke="#64748b"/><text x="585" y="65" text-anchor="middle" fill="currentColor" font-size="16">Receiver</text>
+    <path d="M155 106H430" stroke="#64748b" stroke-width="3" marker-end="url(#flowArrow)"/><text x="292" y="94" text-anchor="middle" fill="currentColor" font-size="13">200G</text>
+    <g fill="#d97706" stroke="#d97706"><rect x="455" y="83" width="29" height="40" rx="3"/><rect x="490" y="83" width="29" height="40" rx="3"/><rect x="525" y="83" width="29" height="40" rx="3"/><rect x="560" y="83" width="29" height="40" rx="3"/><rect x="595" y="83" width="29" height="40" rx="3"/><rect x="630" y="83" width="29" height="40" rx="3" fill-opacity=".1"/></g>
+    <path d="M659 106H720" stroke="#64748b" stroke-width="3" marker-end="url(#flowArrow)"/><text x="690" y="95" text-anchor="middle" fill="currentColor" font-size="12">100G</text>
+    <text x="585" y="153" text-anchor="middle" fill="currentColor" font-size="13">Receive Buffer</text>
+    <path d="M585 180V215H82V142" fill="none" stroke="#0d9488" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#flowArrow)"/><text x="335" y="235" text-anchor="middle" fill="#0d9488" font-size="14">Feedback：限制发送速度或数量</text>
+   </svg>
+  </figure>
+  <p>不同协议通过不同机制实现流量控制。</p>
+  <table><thead><tr><th>机制</th><th>作用范围</th><th>工作方式</th></tr></thead><tbody>
+   <tr><td>TCP Receive Window</td><td>端到端</td><td>接收端通告可接收的数据量</td></tr>
+   <tr><td>Ethernet PAUSE</td><td>相邻链路</td><td>请求对端暂时停止普通数据流量发送</td></tr>
+   <tr><td>PFC（Priority Flow Control）</td><td>相邻链路、指定优先级</td><td>请求暂停特定优先级的流量</td></tr>
+   <tr><td>IB 数据 VL 的 credit</td><td>相邻端口、每条数据虚通道</td><td>接收侧通告缓冲额度，发送侧有足够额度才发送；不同 VL 可独立受限</td></tr>
+   <tr><td>RDMA RNR</td><td>RDMA QP 传输</td><td>接收端缺少必要的 Receive WQE 时通知发送端</td></tr>
+  </tbody></table>
+  <p>对于 RoCE，需要重点学习 PFC。它允许网络设备在相关队列缓冲空间接近耗尽时，向上游设备发送暂停请求，减少拥塞导致的丢包。</p>
+  <p>PFC 也具有副作用，例如 Head-of-Line Blocking（队头阻塞）、拥塞传播，甚至在不合理的网络配置下产生死锁。因此，PFC 不能替代拥塞控制。</p>
+  <p>另外，RDMA RNR 主要针对需要远端 Receive WQE 的操作，例如 SEND；普通 RDMA WRITE 并不需要远端预先发布 Receive WQE，WRITE with Immediate 则涉及接收资源。这些语义需要在后续学习 Verbs 时进一步区分。</p>
+
+  <div class="callout"><strong>为什么链路有 credit，SEND 仍可能收到 RNR？</strong> credit 保护下一跳端口的数据虚通道（Virtual Lane，VL）缓冲；RNR（Receiver Not Ready）反映目的 QP 缺少该操作所需的接收工作请求。即使交换机每一跳都有充足 credit，只要目标进程没有为 SEND 发布接收请求，RC 仍可能遇到 RNR。把同一实验换成普通 RDMA Write，就去掉了这个接收队列前提。</div>
+
+  <h2 id="congestion">十、Congestion Control：为什么多节点并发时性能可能下降？</h2>
+  <p>拥塞控制解决的是网络内部资源竞争的问题。网络中的交换机出口端口、链路和缓冲区都是有限资源，当多个通信流同时竞争这些资源时，就可能产生排队、丢包和重传。</p>
+  <p>假设有多台机器，每台都拥有 200 Gb/s 的网卡，同时向一台接收机器发送数据。</p>
+  <section class="interactive" id="incastDemo">
+   <h4>交互模型：多节点 Incast 拥塞</h4>
+   <div class="control-row"><label for="senders">并发发送节点数</label><strong><span id="sendersVal">4</span> 台</strong></div><input id="senders" type="range" min="1" max="8" value="4">
+   <div class="control-row"><label for="senderRate">每个节点提供的流量</label><strong><span id="senderRateVal">200</span> Gb/s</strong></div><input id="senderRate" type="range" min="25" max="200" step="25" value="200">
+   <svg id="incastSvg" viewBox="0 0 760 300" role="img" aria-label="多节点流量汇聚到单个接收端"></svg>
+   <div class="metric-grid"><div class="metric"><small>总输入流量</small><strong id="totalInput">800 Gb/s</strong></div><div class="metric"><small>出口链路容量</small><strong>200 Gb/s</strong></div><div class="metric"><small>负载 / 容量</small><strong id="loadRatio">4.00×</strong></div><div class="metric"><small>公平分配时每节点上界</small><strong id="fairRate">50 Gb/s</strong></div></div>
+   <p id="incastExplain" class="callout">如果没有任何速率反馈或丢包，交换机队列将持续积累数据，直到缓冲区耗尽。</p>
+   <p class="caption">队列状态示意，非真实缓冲区占用仿真。</p>
+  </section>
+  <p>RoCEv2 网络中典型的拥塞控制反馈机制如下：</p>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 300" role="img" aria-label="ECN CNP 拥塞反馈流程">
+    <defs><marker id="ecnArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker><marker id="cnpArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#0d9488"/></marker></defs>
+    <g fill="#64748b" fill-opacity=".08" stroke="#64748b"><rect x="10" y="30" width="190" height="62" rx="7"/><rect x="285" y="30" width="190" height="62" rx="7"/><rect x="560" y="30" width="190" height="62" rx="7"/></g>
+    <g fill="currentColor" font-size="15" text-anchor="middle"><text x="105" y="67">Sender NIC</text><text x="380" y="67">Switch</text><text x="655" y="67">Receiver NIC</text></g>
+    <path d="M200 61H285M475 61H560" stroke="#64748b" stroke-width="2" marker-end="url(#ecnArrow)"/><text x="242" y="48" text-anchor="middle" font-size="12" fill="currentColor">① Data</text><text x="518" y="48" text-anchor="middle" font-size="12" fill="#d97706">② CE</text>
+    <rect x="300" y="125" width="160" height="55" rx="6" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="380" y="148" text-anchor="middle" fill="currentColor" font-size="14">检测拥塞</text><text x="380" y="167" text-anchor="middle" fill="currentColor" font-size="13">ECN Marking</text><path d="M380 125V92" stroke="#d97706" stroke-dasharray="4 3"/>
+    <path d="M655 92V222H105V92" fill="none" stroke="#0d9488" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#cnpArrow)"/><text x="380" y="213" text-anchor="middle" fill="#0d9488" font-size="14">③ CNP 拥塞反馈</text>
+    <rect x="15" y="245" width="180" height="42" rx="6" fill="#0d9488" fill-opacity=".1" stroke="#0d9488"/><text x="105" y="271" text-anchor="middle" fill="currentColor" font-size="14">④ 降低发送速率</text><path d="M105 222V245" stroke="#0d9488" stroke-dasharray="4 3"/>
+   </svg>
+   <figcaption>RoCEv2 中基于 ECN/CNP 的端到端拥塞反馈机制，例如 DCQCN 所采用的基本反馈路径。</figcaption>
+  </figure>
+  <p>ECN（Explicit Congestion Notification）允许交换机在检测到拥塞时对 IP Packet 进行标记。接收端 NIC 感知拥塞标记后，可以向发送端返回 CNP（Congestion Notification Packet），发送端再根据拥塞控制算法调整发送速率。</p>
+  <p>DCQCN（Data Center Quantized Congestion Notification）是 RoCEv2 网络中的一种典型拥塞控制算法，它利用这样的反馈信息调节发送速率。</p>
+  <table><thead><tr><th>机制</th><th>核心目标</th><th>典型行为</th></tr></thead><tbody>
+   <tr><td>Reliability</td><td>保证数据正确传输</td><td>ACK、检测丢包、重传</td></tr>
+   <tr><td>Flow Control</td><td>避免局部或接收端资源耗尽</td><td>Window、Credit、PFC Pause</td></tr>
+   <tr><td>Congestion Control</td><td>避免网络资源长期过载</td><td>ECN、CNP、发送速率调整</td></tr>
+  </tbody></table>
+  <p>后续分析 RDMA 多节点性能时，就需要结合这三类机制以及网络拓扑来判断：性能下降究竟来自物理带宽竞争、交换机拥塞、PFC 暂停，还是丢包重传等因素。</p>
+
+  <div class="callout"><strong>原生 IB 遇到多对一汇聚时会怎样？</strong> 若四个发送端持续向同一个接收端写入，且总输入速率超过最后一跳的可用带宽，出口前会排队。下游缓冲被占用后，可用 credit 减少，上游相应的数据 VL 等待，影响可能向前传播。credit 可以保护缓冲，却无法增加出口带宽。定位这类问题时先比较单流和多流汇聚的总吞吐，再检查共享出口及上游等待；上图的 ECN/CNP 反馈路径属于 RoCEv2。</div>
+
+  <h2 id="labs">十一、第一阶段实践：在自己的 Linux 服务器上观察网络</h2>
+  <p>建议现在先不要深入 TCP 状态机或者 DCQCN 算法，而是打开现有的 GPU/RDMA 服务器，把 Ethernet、IP、ARP、MTU 与真实硬件建立对应关系。</p>
+  <h3>实验 1：查看网卡、地址及拓扑</h3>
+  <pre><code># 查看所有网络接口及 MAC 地址
+ip -br link
+
+# 查看网络接口的 IP 地址
+ip -br addr
+
+# 查看路由表
+ip route
+
+# 查看 ARP / Neighbor Table
+ip neigh
+
+# 查看 PCIe 网络设备
+lspci | grep -i ethernet
+
+# 查看 RDMA 设备及关联的网络接口
+rdma link show
+
+# 查看 RDMA 设备的硬件与端口属性
+ibv_devinfo
+
+# 查看 IB/RDMA 设备与 netdev 的对应关系
+ibdev2netdev</code></pre>
+  <p>这些命令对应了不同层次的系统对象：</p>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 340" role="img" aria-label="Linux 网络对象与观察命令映射">
+    <g text-anchor="middle" fill="currentColor">
+     <rect x="100" y="8" width="560" height="55" rx="7" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="380" y="30" font-size="16">PCIe Device</text><text x="380" y="50" font-size="13">lspci</text>
+     <path d="M380 63V82" stroke="#64748b" stroke-width="2"/>
+     <rect x="100" y="82" width="560" height="55" rx="7" fill="#9333ea" fill-opacity=".08" stroke="#9333ea"/><text x="380" y="104" font-size="16">RDMA Device / Port</text><text x="380" y="124" font-size="13">ibv_devinfo / rdma link</text>
+     <path d="M380 137V156" stroke="#64748b" stroke-width="2"/>
+     <rect x="100" y="156" width="560" height="55" rx="7" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="380" y="178" font-size="16">Linux Network Interface</text><text x="380" y="198" font-size="13">ip link / ethtool</text>
+     <path d="M380 211V230" stroke="#64748b" stroke-width="2"/>
+     <rect x="100" y="230" width="560" height="55" rx="7" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="380" y="252" font-size="16">IP / Route / Neighbor</text><text x="380" y="272" font-size="13">ip addr / route / neigh</text>
+    </g>
+   </svg>
+   <figcaption>硬件与 Linux 网络对象的概念映射。实际设备可能存在多个 Port、PF/VF、Bond、Representor 等多对多关系。</figcaption>
+  </figure>
+  <p>之前的机器上存在 <code>mlx5_bond_0</code> 至 <code>mlx5_bond_3</code>，以及 <code>mlx5_0</code> 等 RDMA 设备。现阶段就可以尝试确认这些 RDMA Device 分别对应什么 Linux netdev、IP 地址、MAC 地址、MTU 以及路由配置，从而理解此前自动选卡导致通信失败的问题，而不是仅根据 RDMA Device 名称推断它们的连通性。</p>
+  <h3>实验 2：观察路由选择和 ARP</h3>
+  <p>选择一张网卡和另一台服务器的目标 IP：</p>
+  <pre><code>IFACE=eth0
+DST=192.168.1.20</code></pre>
+  <p>将变量替换成实际的网络接口和目标 IP，执行：</p>
+  <pre><code>ip addr show dev "$IFACE"
+ip route get "$DST"
+ip neigh show dev "$IFACE"
+ping -I "$IFACE" -c 3 "$DST"
+ip neigh show dev "$IFACE"</code></pre>
+  <p>通过这些输出，你应该能够判断目标 IP 是否属于直连网络、系统选择了哪个出口接口、源 IP 是什么，以及下一跳的 MAC 地址是什么。</p>
+  <h3>实验 3：通过 tcpdump 观察实际数据包</h3>
+  <p>在一个终端执行：</p>
+  <pre><code>sudo tcpdump -i "$IFACE" -nn -e -vv 'arp or icmp'</code></pre>
+  <p>在另一个终端执行：</p>
+  <pre><code>ping -I "$IFACE" -c 3 "$DST"</code></pre>
+  <table><thead><tr><th>参数</th><th>含义</th></tr></thead><tbody>
+   <tr><td><code>-i</code></td><td>指定抓包接口</td></tr><tr><td><code>-nn</code></td><td>不将 IP 地址和端口转换成名称</td></tr><tr><td><code>-e</code></td><td>显示 Ethernet Header，包括 MAC 地址</td></tr><tr><td><code>-vv</code></td><td>输出更详细的协议解析信息</td></tr><tr><td><code>'arp or icmp'</code></td><td>只捕获 ARP 或 ICMP 数据包</td></tr>
+  </tbody></table>
+  <p>如果邻居表中已有有效缓存，这次 ping 不一定会产生 ARP Request，这是正常现象。</p>
+  <p>对于 RoCEv2，可以尝试使用：</p>
+  <pre><code>sudo tcpdump -i "$IFACE" -nn -e 'udp port 4791'</code></pre>
+  <p>但 RDMA 数据路径通常由 NIC 硬件直接处理，因此普通主机 tcpdump 不一定能够捕获 RDMA 数据包。抓不到包不能直接说明 RDMA 流量不存在，必要时需要使用网卡专用抓包功能或交换机端口镜像。</p>
+  <h3>实验 4：理解 MTU 和路径 MTU</h3>
+  <pre><code>ip link show dev "$IFACE"
+ibv_devinfo
+tracepath -n "$DST"</code></pre>
+  <p>对于普通 IPv4 ICMP Echo，可以尝试：</p>
+  <pre><code># 1472 B Payload + 8 B ICMP + 20 B IPv4
+ping -I "$IFACE" -M do -s 1472 -c 3 "$DST"
+
+# 测试路径是否支持更大的 IP Packet
+ping -I "$IFACE" -M do -s 8972 -c 3 "$DST"</code></pre>
+  <p><code>-M do</code> 用于禁止该探测报文的 IP 分片。第二个命令可以用于验证路径是否支持 9000 字节的 IP Packet，但其成功或失败不能独立证明 RDMA Path MTU 是否配置正确。</p>
+
+  <h3>实验 5：确认原生 IB 路径并完成一次双机 Write 测试</h3>
+  <p>在两台机器上分别执行下面两条命令，将设备名和端口号替换为本机实际值。在 <code>ibv_devinfo</code> 中确认 <code>link_layer: InfiniBand</code>、端口状态为 <code>PORT_ACTIVE</code>，记录 <code>active_mtu</code>、<code>port_lid</code> 和 <code>sm_lid</code>。若物理状态已是 LinkUp 而逻辑状态停在 Init，先检查该子网是否有活动的 SM。若显示 Ethernet，应走 RoCE 路线。</p>
+  <pre><code>ibv_devinfo -d mlx5_0 -i 1
+ibstat mlx5_0</code></pre>
+  <p>确认两端在同一可达的 IB 子网后，在 B 启动服务端，再在 A 启动客户端。默认模式下，客户端给出的 B 地址用于 TCP 交换连接参数，Write 数据走各自用 <code>-d</code> 和 <code>-i</code> 指定的 RDMA 端口。记录工具报告的链路类型、QP 类型、MTU 和带宽，把它们与端口查询结果对照。</p>
+  <pre><code># B（服务端）
+ib_write_bw -d mlx5_0 -i 1 -s 65536
+# A（客户端；将 SERVER_IP 替换为 B 的可达 IP 地址）
+ib_write_bw -d mlx5_0 -i 1 -s 65536 SERVER_IP</code></pre>
+
+  <h2 id="acceptance">十二、学到什么程度就可以进入 RDMA？</h2>
+  <p>传统网络知识的学习范围应该有明确的停止条件。对于现阶段的目标，可按所选网络完成自检，再进入 RDMA Verbs 和硬件数据路径学习。</p>
+  <section class="interactive checklist" id="checklist">
+   <div class="control-row"><strong>RoCEv2 路线 · 验收清单</strong><span id="checkCount" class="note">0 / 8</span></div>
+   <div class="progress"><span id="checkBar"></span></div>
+   <label><input type="checkbox">能够画出同子网与跨子网通信的数据路径，并说明 IP 与 MAC 的变化</label>
+   <label><input type="checkbox">能够解释交换机的 MAC 学习、单播转发与未知单播泛洪</label>
+   <label><input type="checkbox">能够通过 ip route 和 ip neigh 判断下一跳以及 MAC 地址</label>
+   <label><input type="checkbox">能够区分 Message、Packet、Frame、Ethernet MTU 和 RDMA Path MTU</label>
+   <label><input type="checkbox">能够画出普通 UDP、TCP 与 RoCEv2 的协议封装结构</label>
+   <label><input type="checkbox">能够解释 ACK、重传、滑动窗口和 BDP 对吞吐的影响</label>
+   <label><input type="checkbox">能够区分接收端流量控制、PFC 与 ECN/CNP 拥塞控制</label>
+   <label><input type="checkbox">能够使用 Linux 网络工具观察两台 RDMA 服务器的基本连通性</label>
+  </section>
+  <p>目前可以暂时跳过 HTTP、DNS、NAT、DHCP、Socket Server 编程、OSPF/BGP 路由协议内部实现、TCP 各种拥塞控制算法的详细数学模型、IPv6 扩展协议等内容。它们并非不重要，只是暂时不在 RDMA 学习关键路径上。</p>
+  <p><strong>原生 IB 路线的完成标准。</strong>拿到两端的端口输出，能判断链路类型、状态及 LID；给定一笔 64 KiB RC Write，能从目的 LID 讲到目的 QP、远端地址和 rkey，并按 Path MTU 算出数据包数量；遇到等待，能分别解释下一跳 credit 不足、目标 QP 缺少 Receive WQE 和多发送端争抢同一出口。达到这些目标，就可以进入 Verbs 实验。</p>
+  <h3>后续知识依赖关系</h3>
+  <figure class="diagram">
+   <svg viewBox="0 0 760 570" role="img" aria-label="从传统网络到 AI 通信系统的学习路径">
+    <defs><marker id="graphArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+    <g fill="currentColor" text-anchor="middle" font-size="14">
+     <rect x="205" y="8" width="350" height="42" rx="7" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="380" y="34">RoCEv2：Ethernet / IP　｜　IB：SM / LID</text>
+     <rect x="205" y="83" width="350" height="42" rx="7" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="380" y="109">路径 MTU / 分包 / RC 可靠传输</text>
+     <rect x="205" y="158" width="350" height="42" rx="7" fill="#0d9488" fill-opacity=".1" stroke="#0d9488"/><text x="380" y="184">对照 RoCEv2 与原生 IB 的封装</text>
+     <rect x="205" y="233" width="350" height="42" rx="7" fill="#9333ea" fill-opacity=".1" stroke="#9333ea"/><text x="380" y="259">RDMA Verbs 编程模型</text>
+     <rect x="205" y="308" width="350" height="42" rx="7" fill="#9333ea" fill-opacity=".1" stroke="#9333ea"/><text x="380" y="334">PD / MR / QP / CQ / WQE</text>
+     <rect x="205" y="383" width="350" height="42" rx="7" fill="#2563eb" fill-opacity=".1" stroke="#2563eb"/><text x="380" y="409">NIC 硬件与 DMA 数据路径</text>
+     <rect x="205" y="458" width="350" height="42" rx="7" fill="#2563eb" fill-opacity=".1" stroke="#2563eb"/><text x="380" y="484">RDMA 性能测试与建模</text>
+     <rect x="205" y="528" width="350" height="35" rx="7" fill="#0d9488" fill-opacity=".1" stroke="#0d9488"/><text x="380" y="551">GPUDirect RDMA → GPU-initiated → DeepEP / NCCL / Mooncake</text>
+    </g>
+    <g stroke="#64748b" stroke-width="1.8" fill="none" marker-end="url(#graphArrow)"><path d="M380 50V83M380 125V158M380 200V233M380 275V308M380 350V383M380 425V458M380 500V528"/></g>
+    <rect x="10" y="152" width="150" height="118" rx="7" fill="#d97706" fill-opacity=".08" stroke="#d97706"/><text x="85" y="178" text-anchor="middle" font-size="13" fill="currentColor">并行学习</text><text x="85" y="202" text-anchor="middle" font-size="12" fill="currentColor">Flow Control</text><text x="85" y="222" text-anchor="middle" font-size="12" fill="currentColor">Congestion Control</text><path d="M160 210H190V254H205" stroke="#d97706" stroke-width="1.5" fill="none" marker-end="url(#graphArrow)"/>
+    <path d="M160 210H185V479H205" stroke="#d97706" stroke-width="1.5" fill="none" marker-end="url(#graphArrow)"/>
+   </svg>
+  </figure>
+  <p>传统网络部分以《计算机网络：自顶向下方法》的传输层、网络层和链路层相关章节为主，配合服务器上的实际操作；进入 RDMA 后，再学习 <code>rdma-core</code>、libibverbs Man Pages、InfiniBand Transport 和 NVIDIA RoCE 相关文档。不需要先完整读完一本网络教材。</p>
+  <div class="callout"><strong>下一阶段建议：</strong>重点围绕一个具体问题展开：当 CPU 调用 <code>ibv_post_send()</code> 发起一次 RDMA WRITE 时，从 WQE 的提交开始，到 NIC 获取源数据、进行网络分包、跨网络传输、写入远端内存，最后生成 CQE，完整的硬件和软件执行路径是什么？这样就可以把传统网络知识真正连接到 AI Infra 通信系统上。</div>
+  <p>延伸阅读：核对 LID 转发与 VL 流控可查 <a href="https://network.nvidia.com/sites/default/files/related-docs/whitepapers/IB_Intro_WP_180.pdf">InfiniBand Technical Overview</a>，了解子网初始化可读 NVIDIA 的 <a href="https://networking-docs.nvidia.com/nvidiainfinibandsecurityoverviewandguidelines/security-in-infiniband">Subnet Manager 说明</a>。实验参数见 <a href="https://github.com/linux-rdma/perftest">linux-rdma/perftest</a>。</p>
+  <p class="footer">Ethernet 示例采用普通 IPv4、无 NAT、无隧道的模型；原生 IB 示例以单子网单播 RC 为主。性能计算用于建立理论上界和因果关系，并非具体网卡的实测数据。图示为教学示意，不替代协议标准和设备厂商文档。</p>
+ </article>
+</main>
+</div>
+<script>
+(() => {
+ const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+ // Theme
+ const themeBtn=$("#themeBtn");
+ const stored=(()=>{try{return localStorage.getItem("rdma-doc-theme")}catch(e){return null}})();
+ if(stored) document.documentElement.dataset.theme=stored;
+ function themeLabel(){themeBtn.textContent=document.documentElement.dataset.theme==="dark"?"切换浅色":"切换深色"}
+ themeLabel();
+ themeBtn.addEventListener("click",()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("rdma-doc-theme",t)}catch(e){}themeLabel()});
+ // TOC active section
+ const links=$$(".toc a");
+ const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle("active",a.hash==="#"+e.target.id))}}),{rootMargin:"-15% 0px -75% 0px"});
+ $$("article h2[id]").forEach(h=>observer.observe(h));
+ // Switch learning demo
+ let phase=0;
+ const explanations=[
+ "三台机器已经连接，但交换机还不知道各 MAC 地址对应哪个端口。",
+ "A 发送 Src=AA、Dst=BB 的帧。交换机从 Port 1 收到该帧，学习 AA → Port 1；由于不知道 BB 所在端口，向同一 VLAN 内其他转发端口泛洪。B 接收，C 丢弃不属于自己的普通单播帧。",
+ "B 回复 A，交换机从 Port 2 学习 BB → Port 2，同时查表得知 AA 位于 Port 1，因此仅向 Port 1 转发。",
+ "A 再次发送给 B，交换机已经知道 BB → Port 2，因此直接进行单播转发，不再向 C 发送。"
+ ];
+ function renderSwitch(){
+  const flows=$("#switchFlow");flows.innerHTML="";
+  const add=(d,c,w=5)=>{const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);p.setAttribute("fill","none");p.setAttribute("stroke",c);p.setAttribute("stroke-width",w);p.setAttribute("stroke-linecap","round");flows.appendChild(p)};
+  if(phase===1||phase===3){add("M100 166V128H265V83","#16a34a");add("M350 83V166","#16a34a");if(phase===1)add("M435 83V128H600V166","#d97706",4)}
+  if(phase===2){add("M350 166V83","#16a34a");add("M265 83V128H100V166","#16a34a")}
+  const rows=[];if(phase>0)rows.push(["AA","Port 1"]);if(phase>=2)rows.push(["BB","Port 2"]);
+  $("#switchTable").innerHTML=rows.length?rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join(""):'<tr><td colspan="2" class="note">空表，尚未学习任何地址</td></tr>';
+  $("#switchExplain").textContent=explanations[phase];$("#switchStep").textContent=`步骤 ${phase+1} / 4`;
+  $("#switchNext").textContent=phase===3?"重新演示":"下一步 →";
+  $$("[data-phase]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.phase)===phase)));
+ }
+ $$("[data-phase]").forEach(b=>b.addEventListener("click",()=>{phase=Number(b.dataset.phase);renderSwitch()}));
+ $("#switchNext").addEventListener("click",()=>{phase=(phase+1)%4;renderSwitch()});renderSwitch();
+ // IP local/cross demo
+ let ipMode="cross";
+ function renderIP(){
+  $("#ipLocalPath").style.opacity=ipMode==="local"?"1":".12";$("#ipCrossPath").style.opacity=ipMode==="cross"?"1":".12";
+  $("#ipExplain").textContent=ipMode==="cross"?"跨子网时，A 将帧交给默认网关。路由器根据目标 IP 转发，IP 源、目的地址通常保持不变，而每一跳的 Ethernet MAC 地址会改变。":"同子网时，A 直接通过交换机向 B 发送。目标 IP 是 B，目标 MAC 也是 B 的 MAC，不需要经过路由器。";
+  $("#ipForwardHead").textContent=ipMode==="cross"?"路由器转发后":"同一二层链路";
+  const data=ipMode==="cross"?[["Src IP","192.168.1.10","192.168.1.10"],["Dst IP","192.168.2.10","192.168.2.10"],["Src MAC","AA","R2"],["Dst MAC","R1","CC"]]:[["Src IP","192.168.1.10","—"],["Dst IP","192.168.1.20","—"],["Src MAC","AA","—"],["Dst MAC","BB","—"]];
+  $("#ipFields").innerHTML=data.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+  $$("[data-ip]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.ip===ipMode)));
+ }
+ $$("[data-ip]").forEach(b=>b.addEventListener("click",()=>{ipMode=b.dataset.ip;renderIP()}));renderIP();
+ // MTU calculator
+ let mtu=1500,rate=200;
+ function renderMTU(){
+  const mib=Number($("#msgSize").value),bytes=mib*1024*1024,payload=mtu-28,packets=Math.ceil(bytes/payload);
+  // 18 B Ethernet header/FCS + 20 B preamble/SFD/IFG + 28 B IP/UDP = 66 B per packet
+  const wire=bytes+packets*66,eff=bytes/wire*100,us=wire*8/(rate*1e9)*1e6;
+  $("#msgVal").textContent=mib;$("#payloadVal").textContent=payload.toLocaleString()+" B";$("#packetVal").textContent=packets.toLocaleString();$("#effVal").textContent=eff.toFixed(2)+"%";$("#serialVal").textContent=us.toFixed(2)+" µs";$("#effBar").style.width=eff+"%";
+  $$("[data-mtu]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.mtu)===mtu)));$$("[data-rate]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.rate)===rate)));
+ }
+ $$("[data-mtu]").forEach(b=>b.addEventListener("click",()=>{mtu=Number(b.dataset.mtu);renderMTU()}));$$("[data-rate]").forEach(b=>b.addEventListener("click",()=>{rate=Number(b.dataset.rate);renderMTU()}));$("#msgSize").addEventListener("input",renderMTU);renderMTU();
+ // Sliding window
+ let ack=2,win=4;
+ function renderWindow(){
+  const svg=$("#windowSvg");svg.innerHTML="";
+  for(let i=0;i<10;i++){
+   const x=8+i*75,fill=i<ack?"#0d9488":i<ack+win?"#2563eb":"#64748b";
+   const rect=document.createElementNS("http://www.w3.org/2000/svg","rect");rect.setAttribute("x",x);rect.setAttribute("y",48);rect.setAttribute("width",65);rect.setAttribute("height",48);rect.setAttribute("rx",5);rect.setAttribute("fill",fill);rect.setAttribute("fill-opacity",i<ack+win?".22":".08");rect.setAttribute("stroke",fill);svg.appendChild(rect);
+   const t=document.createElementNS("http://www.w3.org/2000/svg","text");t.setAttribute("x",x+32);t.setAttribute("y",78);t.setAttribute("text-anchor","middle");t.setAttribute("fill","currentColor");t.textContent=i+1;svg.appendChild(t);
+  }
+  const outline=document.createElementNS("http://www.w3.org/2000/svg","rect");outline.setAttribute("x",5+ack*75);outline.setAttribute("y",42);outline.setAttribute("width",win*75);outline.setAttribute("height",60);outline.setAttribute("rx",7);outline.setAttribute("fill","none");outline.setAttribute("stroke","#2563eb");outline.setAttribute("stroke-width","2");outline.setAttribute("stroke-dasharray","6 3");svg.appendChild(outline);
+  const title=document.createElementNS("http://www.w3.org/2000/svg","text");title.setAttribute("x",5+ack*75+win*37.5);title.setAttribute("y",27);title.setAttribute("text-anchor","middle");title.setAttribute("fill","#2563eb");title.setAttribute("font-size","14");title.textContent="Send Window";svg.appendChild(title);
+  const foot=document.createElementNS("http://www.w3.org/2000/svg","text");foot.setAttribute("x",380);foot.setAttribute("y",135);foot.setAttribute("text-anchor","middle");foot.setAttribute("fill","currentColor");foot.setAttribute("font-size","13");foot.textContent="ACK 到达后，窗口可以继续向右移动";svg.appendChild(foot);
+  $("#winVal").textContent=win;$("#winSize").value=win;$("#winAdvance").disabled=ack+win>=10;
+ }
+ $("#winSize").addEventListener("input",e=>{win=Number(e.target.value);ack=Math.min(ack,10-win);renderWindow()});$("#winReset").addEventListener("click",()=>{ack=0;renderWindow()});$("#winAdvance").addEventListener("click",()=>{if(ack+win<10)ack++;renderWindow()});renderWindow();
+ // BDP calculator: BDP bytes = Gb/s * 1e9 * RTT seconds / 8 = bw * RTT_us * 125 bytes
+ let bw=200;
+ function renderBDP(){
+  const rtt=Number($("#rtt").value),wnd=Number($("#wnd").value),bdp=bw*rtt*125,throughput=Math.min(bw,wnd*1024*8/rtt/1000),util=throughput/bw*100;
+  $("#rttVal").textContent=rtt;$("#wndVal").textContent=wnd;$("#bdpVal").textContent=(bdp/1024).toFixed(1)+" KiB";$("#throughputVal").textContent=throughput.toFixed(2)+" Gb/s";$("#bdpBar").style.width=util+"%";$("#bdpUtil").textContent=`理论链路利用率：${util.toFixed(1)}%，忽略其他协议开销。`;
+  $$("[data-bw]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.bw)===bw)));
+ }
+ $$("[data-bw]").forEach(b=>b.addEventListener("click",()=>{bw=Number(b.dataset.bw);renderBDP()}));$("#rtt").addEventListener("input",renderBDP);$("#wnd").addEventListener("input",renderBDP);renderBDP();
+ // Incast model
+ function renderIncast(){
+  const n=Number($("#senders").value),r=Number($("#senderRate").value),total=n*r,capacity=200;
+  $("#sendersVal").textContent=n;$("#senderRateVal").textContent=r;$("#totalInput").textContent=total+" Gb/s";$("#loadRatio").textContent=(total/capacity).toFixed(2)+"×";$("#fairRate").textContent=Math.min(r,capacity/n).toFixed(1)+" Gb/s";
+  const svg=$("#incastSvg");svg.innerHTML="";
+  const ns="http://www.w3.org/2000/svg";const add=(tag,attrs,text)=>{const el=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));if(text!==undefined)el.textContent=text;svg.appendChild(el);return el};
+  const mid=145;
+  for(let i=0;i<n;i++){const y=12+i*(260/n),h=Math.min(28,260/n-3),cy=y+h/2;add("rect",{x:5,y,width:120,height:h,rx:4,fill:"#2563eb","fill-opacity":".1",stroke:"#2563eb"});add("text",{x:65,y:cy+4,"text-anchor":"middle","font-size":12,fill:"currentColor"},`Host ${i+1}`);add("path",{d:`M125 ${cy} L${mid} 130`,stroke:"#64748b","stroke-width":1.5,fill:"none"});}
+  add("rect",{x:145,y:65,width:225,height:130,rx:8,fill:"#64748b","fill-opacity":".08",stroke:"#64748b"});add("text",{x:257,y:88,"text-anchor":"middle","font-size":16,fill:"currentColor"},"Switch");
+  const qn=Math.min(9,Math.ceil(total/200));for(let i=0;i<9;i++)add("rect",{x:175+i*19,y:108,width:15,height:32,rx:2,fill:total>200?"#d97706":"#0d9488","fill-opacity":i<qn?".7":".1",stroke:total>200?"#d97706":"#0d9488"});
+  add("text",{x:257,y:165,"text-anchor":"middle","font-size":13,fill:total>200?"#dc2626":"#0d9488"},total>200?"队列积累":"无持续积累");
+  add("path",{d:"M370 130H505",stroke:total>200?"#dc2626":"#0d9488","stroke-width":3,fill:"none"});add("rect",{x:505,y:104,width:245,height:52,rx:6,fill:"#64748b","fill-opacity":".08",stroke:"#64748b"});add("text",{x:627,y:126,"text-anchor":"middle","font-size":15,fill:"currentColor"},"Receiver");add("text",{x:627,y:144,"text-anchor":"middle","font-size":12,fill:"currentColor"},"200G");
+  $("#incastExplain").textContent=total>200?`如果没有任何速率反馈或丢包，交换机队列将以 ${((total-200)/8).toFixed(2)} GB/s 的速度积累数据，直到缓冲区耗尽。`:"当前输入流量未超过出口容量，理想情况下不产生持续排队。";
+ }
+ ["senders","senderRate"].forEach(id=>$("#"+id).addEventListener("input",renderIncast));renderIncast();
+ // Checklist
+ const checks=$$('#checklist input[type=checkbox]');
+ function renderChecks(){const n=checks.filter(c=>c.checked).length;$("#checkCount").textContent=`${n} / ${checks.length}`;$("#checkBar").style.width=(n/checks.length*100)+"%"}
+ checks.forEach(c=>c.addEventListener("change",renderChecks));renderChecks();
+ // lightweight syntax coloring for shell commands
+ $$("pre code").forEach(block=>{
+   const raw=block.textContent;
+   const lines=raw.split("\n").map(line=>{
+    if(/^\s*#/.test(line))return `<span style="color:#8b9aab">${escapeHtml(line)}</span>`;
+    return escapeHtml(line).replace(/(&quot;[^&]*?&quot;|"[^"]*"|'[^']*')/g,'<span style="color:#a5d6a7">$1</span>').replace(/\b(ip|ping|sudo|tcpdump|lspci|rdma|ibv_devinfo|ibdev2netdev|tracepath)\b/g,'<span style="color:#93c5fd">$1</span>');
+   }).join("\n");
+   block.innerHTML=lines;
+ });
+ function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+})();
+</script>
+</body>
+</html>
